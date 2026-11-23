@@ -1,0 +1,26 @@
+{
+  "name": "@pluga/panel",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "typecheck": "tsc --noEmit",
+    "build": "npm run typecheck && vite build && node -e \"const fs = require('fs'); if (fs.existsSync('dist/assets')) { fs.rmSync('assets', {recursive: true, force: true}); fs.cpSync('dist/assets', 'assets', {recursive: true}); } if (fs.existsSync('manifest.json')) { const m = JSON.parse(fs.readFileSync('manifest.json')); const d = {...m, main: 'index.html'}; d.entrypoints[0].main = 'index.html'; fs.writeFileSync('dist/manifest.json', JSON.stringify(d, null, 2)); if (fs.existsSync('icons')) fs.cpSync('icons', 'dist/icons', {recursive: true}); }\"",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@pluga/protocol": "*",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "zustand": "^5.0.3"
+  },
+  "devDependencies": {
+    "@types/react": "^18.3.18",
+    "@types/react-dom": "^18.3.5",
+    "@vitejs/plugin-react": "^4.3.4",
+    "typescript": "^5.7.3",
+    "vite": "^7.3.7",
+    "vitest": "^3.0.7"
+  }
+}

@@ -1,0 +1,46 @@
+{
+  "manifest_version": 3,
+  "name": "Pluga",
+  "version": "1.0.0",
+  "description": "Pluga — Photoshop Manual Studio & Chrome Side Panel Connector",
+  "icons": {
+    "16": "icons/icon-16.png",
+    "32": "icons/icon-32.png",
+    "48": "icons/icon-48.png",
+    "128": "icons/icon-128.png"
+  },
+  "action": {
+    "default_popup": "popup/popup.html",
+    "default_title": "Pluga",
+    "default_icon": {
+      "16": "icons/icon-16.png",
+      "32": "icons/icon-32.png"
+    }
+  },
+  "background": {
+    "service_worker": "background.js",
+    "type": "module"
+  },
+  "permissions": [
+    "storage",
+    "unlimitedStorage",
+    "tabs",
+    "downloads",
+    "sidePanel",
+    "contextMenus"
+  ],
+  "commands": {
+    "open_side_panel": {
+      "suggested_key": {
+        "default": "Alt+Shift+S"
+      },
+      "description": "Open Pluga Side Panel"
+    }
+  },
+  "side_panel": {
+    "default_path": "sidepanel/sidepanel.html"
+  },
+  "host_permissions": [
+    "<all_urls>"
+  ]
+}

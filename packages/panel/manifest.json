@@ -1,0 +1,62 @@
+{
+  "manifestVersion": 5,
+  "id": "com.pluga.photoshop",
+  "name": "Pluga",
+  "version": "1.0.0",
+  "main": "dist/index.html",
+  "description": "Plug Photoshop directly into any browser AI studio.",
+  "summary": "Manual Studio connector between Photoshop and Chrome Side Panel.",
+  "icons": [
+    {
+      "width": 24,
+      "height": 24,
+      "path": "icons/icon.png",
+      "scale": [1, 2],
+      "theme": ["darkest", "dark", "medium", "lightest", "light", "all"],
+      "species": ["pluginList"]
+    }
+  ],
+  "host": [
+    {
+      "app": "PS",
+      "minVersion": "24.0.0"
+    }
+  ],
+  "entrypoints": [
+    {
+      "type": "panel",
+      "id": "pluga.panel",
+      "main": "dist/index.html",
+      "label": {
+        "default": "Pluga"
+      },
+      "icons": [
+        {
+          "width": 24,
+          "height": 24,
+          "path": "icons/icon.png",
+          "scale": [1, 2],
+          "theme": ["darkest", "dark", "medium", "lightest", "light", "all"],
+          "species": ["toolbar"]
+        }
+      ],
+      "minimumSize": {
+        "width": 300,
+        "height": 520
+      },
+      "maximumSize": {
+        "width": 300,
+        "height": 1000
+      },
+      "preferredDocked": "right"
+    }
+  ],
+  "requiredPermissions": {
+    "localFileSystem": "fullAccess",
+    "network": {
+      "domains": "all"
+    },
+    "clipboard": "readAndWrite",
+    "allowCodeGenerationFromStrings": true
+  }
+}

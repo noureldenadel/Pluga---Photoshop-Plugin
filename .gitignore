@@ -1,0 +1,11 @@
+node_modules/
+dist/
+packages/panel/assets/
+*.log
+log/
+.DS_Store
+Thumbs.db
+*.tsbuildinfo
+.agents/
+Notes.md
+RELAYR_DOCUMENTATION.md

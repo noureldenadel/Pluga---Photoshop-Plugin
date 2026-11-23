@@ -1,0 +1,26 @@
+{
+  "name": "pluga-monorepo",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Pluga — Photoshop Manual Studio & Chrome Side Panel Connector",
+  "workspaces": [
+    "packages/*"
+  ],
+  "scripts": {
+    "build:protocol": "npm run build --workspace=@pluga/protocol",
+    "build:bridge": "npm run build --workspace=@pluga/bridge",
+    "build:extension": "npm run build --workspace=@pluga/extension",
+    "build:panel": "npm run build --workspace=@pluga/panel",
+    "build": "npm run build:protocol && npm run build:bridge && npm run build:extension && npm run build:panel",
+    "clean": "rimraf packages/*/dist packages/panel/assets *.tsbuildinfo packages/*/*.tsbuildinfo",
+    "test": "vitest run",
+    "dev:bridge": "node packages/bridge/dist/cli.js",
+    "start:bridge": "node packages/bridge/dist/cli.js",
+    "dev:panel": "npm run dev --workspace=@pluga/panel"
+  },
+  "devDependencies": {
+    "rimraf": "^6.0.1",
+    "typescript": "^5.7.3",
+    "vitest": "^3.0.7"
+  }
+}
