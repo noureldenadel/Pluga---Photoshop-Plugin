@@ -9,7 +9,7 @@ Specification of the localhost transport, authentication, origin allowlisting, a
 - **Protocol**: JSON over WebSocket (`ws://127.0.0.1:49274` by default) + HTTP diagnostics (`http://127.0.0.1:49274/health`).
 - **Loopback Isolation**: Listens strictly on `127.0.0.1` (no LAN/external network exposure).
 - **Max WebSocket Frame**: `200 MB` (`BRIDGE_MAX_PAYLOAD_BYTES = 200 * 1024 * 1024`).
-- **Panel Send Backpressure**: [`ExtensionBridgeProvider`](file:///c:/Users/noure/Desktop/Relayr/relayr-lite/packages/panel/src/services/providers/bridge.provider.ts) pauses between chunks when `ws.bufferedAmount > 2 MB` (`MAX_WS_BUFFERED_BYTES`).
+- **Panel Send Backpressure**: [`ExtensionBridgeProvider`](../packages/panel/src/services/providers/bridge.provider.ts) pauses between chunks when `ws.bufferedAmount > 2 MB` (`MAX_WS_BUFFERED_BYTES`).
 - **Heartbeat & Reconnect**:
   - Bridge keepalive: `15000ms` (`BRIDGE_KEEPALIVE_MS`).
   - Client reconnect interval: `3000ms` (`BRIDGE_RECONNECT_MS`).
@@ -19,7 +19,7 @@ Specification of the localhost transport, authentication, origin allowlisting, a
 ## 2. Security Model
 
 ### Origin Validation
-Every HTTP and WebSocket upgrade request passes `isAllowedOrigin()` in [`PlugaBridgeServer`](file:///c:/Users/noure/Desktop/Relayr/relayr-lite/packages/bridge/src/server.ts):
+Every HTTP and WebSocket upgrade request passes `isAllowedOrigin()` in [`PlugaBridgeServer`](../packages/bridge/src/server.ts):
 - Allowed extension origin: `chrome-extension://*`
 - Allowed UXP origins: `uxp://`, `uxp-internal://`, `adobe-uxp://`, `plugin://`, `plugin:`, `file://`, `file:`, and serialized UXP `Origin: null` / empty local IPC headers.
 - Allowed HTTP loopback origins: exact `new URL(origin).hostname` match for `127.0.0.1`, `localhost`, `[::1]`, or `::1`.

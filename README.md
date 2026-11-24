@@ -115,7 +115,7 @@ Keep the local WebSocket broker (`ws://127.0.0.1:49274`) running while using Plu
 ## Project Layout & Documentation
 
 ```text
-relayr-lite/
+Pluga/
 ├── README.md                 # Product overview & Quick-Start installation
 ├── DOCUMENTATION.md          # Complete User Manual (Inpaint, Upscale, Side Panel, Settings)
 ├── start-bridge.bat          # Windows 1-click bridge launcher

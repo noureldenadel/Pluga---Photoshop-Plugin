@@ -44,7 +44,7 @@ npm run build
 
 ### Step 3: Start the Local Bridge
 Run the local relay server (`127.0.0.1:49274`) using either:
-- Double-clicking [`start-bridge.bat`](file:///c:/Users/noure/Desktop/Relayr/relayr-lite/start-bridge.bat) on Windows, or
+- Double-clicking [`start-bridge.bat`](start-bridge.bat) on Windows, or
 - Running `npm run start:bridge` in your terminal.
 
 ### Step 4: Load Pluga into Chrome
@@ -55,7 +55,7 @@ Run the local relay server (`127.0.0.1:49274`) using either:
 
 ### Step 5: Load Pluga into Photoshop
 1. Open **Adobe UXP Developer Tool (UDT)**.
-2. Click **Add Plugin** and select [`packages/panel/manifest.json`](file:///c:/Users/noure/Desktop/Relayr/relayr-lite/packages/panel/manifest.json).
+2. Click **Add Plugin** and select [`packages/panel/manifest.json`](packages/panel/manifest.json).
 3. Select **Pluga** and click **Load** (or **Reload** after updates).
 4. In Photoshop, open **Plugins > Pluga**.
 
@@ -136,7 +136,7 @@ Click the gear icon in Photoshop's header to configure persistent settings (`loc
 
 | Issue | Solution |
 | :--- | :--- |
-| Panel says **Offline** | Start the bridge via [`start-bridge.bat`](file:///c:/Users/noure/Desktop/Relayr/relayr-lite/start-bridge.bat) or `npm run start:bridge`. |
+| Panel says **Offline** | Start the bridge via [`start-bridge.bat`](start-bridge.bat) or `npm run start:bridge`. |
 | Panel says **Waiting Chrome** | Ensure Chrome is open with the Pluga extension enabled, or click **Reconnect** in the Extension Popup. |
 | Chrome still asks **"Where to save"** after updating | Reload the unpacked extension in `chrome://extensions` so Chrome runs the updated service worker (`background.js`), and verify **Auto-intercept** is enabled in an active session. |
 | Panel UI looks unstyled after editing code | Run `npm run build` cleanly and reload Pluga in **Adobe UXP Developer Tool**. |
@@ -154,5 +154,5 @@ npm run clean         # Remove build artifacts (dist/, assets/, *.tsbuildinfo)
 ## 8. Technical Documentation Index
 
 Technical internals live in `docs/`:
-- **[Architecture & Package Internals](file:///c:/Users/noure/Desktop/Relayr/relayr-lite/docs/ARCHITECTURE.md)** — Repository layout, protocol math, Chrome MV3 download interception, UXP CSS/IIFE constraints, and `photoshop.service.ts` modal lifecycle.
-- **[Bridge & Security Protocol](file:///c:/Users/noure/Desktop/Relayr/relayr-lite/docs/PROTOCOL.md)** — Loopback origin allowlisting, pairing tokens, backpressure limits, and `JOB_SUBMIT`/`JOB_CHUNK` schema.
+- **[Architecture & Package Internals](docs/ARCHITECTURE.md)** — Repository layout, protocol math, Chrome MV3 download interception, UXP CSS/IIFE constraints, and `photoshop.service.ts` modal lifecycle.
+- **[Bridge & Security Protocol](docs/PROTOCOL.md)** — Loopback origin allowlisting, pairing tokens, backpressure limits, and `JOB_SUBMIT`/`JOB_CHUNK` schema.
