@@ -130,4 +130,144 @@ describe('Pluga Bridge Tests', () => {
       expect(errorCaught).toBe(true);
     }
   });
+
+  it('keeps concurrent panel connections stable and routes JOB_RESULT to the submitting panel', async () => {
+    const connectAndHello = async (
+      type: 'PANEL_HELLO' | 'EXTENSION_HELLO',
+      sender: 'panel' | 'extension',
+      origin: string
+    ): Promise<WebSocket> => {
+      const ws = new WebSocket(`ws://127.0.0.1:${TEST_PORT}`, { origin });
+      await new Promise<void>((resolve, reject) => {
+        ws.on('open', () => resolve());
+        ws.on('error', (err) => reject(err));
+      });
+
+      const paired = new Promise<void>((resolve) => {
+        const handler = (raw: WebSocket.RawData) => {
+          const msg = JSON.parse(raw.toString()) as { type: string };
+          if (msg.type === 'PAIRING_SUCCESS') {
+            ws.off('message', handler);
+            resolve();
+          }
+        };
+        ws.on('message', handler);
+      });
+
+      ws.send(
+        JSON.stringify({
+          id: `hello_${Math.random()}`,
+          type,
+          timestamp: Date.now(),
+          sender,
+          version: '1.0.0',
+          ...(sender === 'extension' ? { extensionId: 'test-ext' } : {}),
+        })
+      );
+
+      await paired;
+      return ws;
+    };
+
+    const panelA = await connectAndHello('PANEL_HELLO', 'panel', 'null');
+    const panelB = await connectAndHello('PANEL_HELLO', 'panel', 'null');
+    const ext = await connectAndHello('EXTENSION_HELLO', 'extension', 'chrome-extension://test-ext');
+
+    try {
+      // Allow a brief tick to verify Panel A was NOT force-closed by Panel B connecting
+      await new Promise((resolve) => setTimeout(resolve, 60));
+      expect(panelA.readyState).toBe(WebSocket.OPEN);
+      expect(panelB.readyState).toBe(WebSocket.OPEN);
+
+      const extGotSubmit = new Promise<{ type: string; jobId: string }>((resolve) => {
+        const handler = (raw: WebSocket.RawData) => {
+          const msg = JSON.parse(raw.toString()) as { type: string; jobId?: string };
+          if (msg.type === 'JOB_SUBMIT' && msg.jobId) {
+            ext.off('message', handler);
+            resolve({ type: msg.type, jobId: msg.jobId });
+          }
+        };
+        ext.on('message', handler);
+      });
+
+      const panelAGotResult = new Promise<{ type: string; jobId: string }>((resolve) => {
+        const handler = (raw: WebSocket.RawData) => {
+          const msg = JSON.parse(raw.toString()) as { type: string; jobId?: string };
+          if (msg.type === 'JOB_RESULT' && msg.jobId) {
+            panelA.off('message', handler);
+            resolve({ type: msg.type, jobId: msg.jobId });
+          }
+        };
+        panelA.on('message', handler);
+      });
+
+      let panelBGotResult = false;
+      panelB.on('message', (raw) => {
+        const msg = JSON.parse(raw.toString()) as { type: string };
+        if (msg.type === 'JOB_RESULT') {
+          panelBGotResult = true;
+        }
+      });
+
+      panelA.send(
+        JSON.stringify({
+          id: 'submit_a',
+          type: 'JOB_SUBMIT',
+          timestamp: Date.now(),
+          sender: 'panel',
+          jobId: 'job_panel_a',
+          hasInputChunked: false,
+          referenceCount: 0,
+          job: {
+            id: 'job_panel_a',
+            mode: 'inpaint',
+            status: 'running',
+            source: 'visible',
+            context: 'none',
+            ratio: '1:1',
+            maskFeather: 0,
+            maskExpand: 0,
+            references: [],
+            results: [],
+            createdAt: Date.now(),
+          },
+        })
+      );
+
+      const submitted = await extGotSubmit;
+      expect(submitted.jobId).toBe('job_panel_a');
+
+      ext.send(
+        JSON.stringify({
+          id: 'res_a',
+          type: 'JOB_RESULT',
+          timestamp: Date.now(),
+          sender: 'extension',
+          jobId: 'job_panel_a',
+          variants: [{ mediaId: 'm1' }],
+        })
+      );
+
+      const result = await panelAGotResult;
+      expect(result.jobId).toBe('job_panel_a');
+      expect(panelBGotResult).toBe(false);
+      expect(panelB.readyState).toBe(WebSocket.OPEN);
+
+      // Closing Panel A leaves Panel B connected and healthy
+      const panelAClosed = new Promise<void>((resolve) => {
+        panelA.once('close', () => resolve());
+        panelA.close();
+      });
+      await panelAClosed;
+      await new Promise((resolve) => setTimeout(resolve, 30));
+
+      const healthRes = await fetch(`http://127.0.0.1:${TEST_PORT}/health`);
+      const health = (await healthRes.json()) as { panelConnected: boolean };
+      expect(health.panelConnected).toBe(true);
+    } finally {
+      if (panelA.readyState === WebSocket.OPEN) panelA.close();
+      if (panelB.readyState === WebSocket.OPEN) panelB.close();
+      if (ext.readyState === WebSocket.OPEN) ext.close();
+    }
+  });
 });

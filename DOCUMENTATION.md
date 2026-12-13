@@ -71,10 +71,9 @@ Run the local relay server (`127.0.0.1:49274`) using either:
 ### Adding Reference Layers (`References`)
 - Click **Add layer** to attach any active Photoshop layer as a companion image (`#1`, `#2`, ...) alongside your main crop—ideal for style references, character sheets, outfits, or object inserts.
 
-### Framing Controls (`Aspect Ratio`, `Context`, `Mask Feather`)
+### Framing & Options (`Aspect Ratio`, `Options`)
 - **Aspect Ratio**: Pick `Auto` (automatically picks the closest enabled ratio to your selection + context) or force a specific enabled ratio. Customize active ratios in **Settings**.
-- **Context**: Controls surrounding canvas context added around your selection before cropping (`None` `0%`, `Tight` `15%`, `Normal` `30%`, `Wide` `50%`).
-- **Mask Feather & Expand**: Expand the **Mask Feather** accordion to adjust mask edge softness (`0–50px`, updates live on active result layers) and boundary expansion (`-50` to `+50px`).
+- **Options (`Context` & `Mask`)**: Expand the **Options** accordion to adjust surrounding canvas context (`None` `0%`, `Tight` `15%`, `Normal` `30%`, `Wide` `50%`), mask edge feathering (`0–50px`, updates live on active result layers), and boundary expansion (`-50` to `+50px`).
 
 ### Reviewing Variations in Photoshop
 1. Click **Send inpaint** in Photoshop. Chrome's Side Panel opens automatically with your Selection Crop and Reference ingredients ready to drag or copy.
@@ -129,7 +128,7 @@ Click the gear icon in Photoshop's header to configure persistent settings (`loc
 - **Bridge**: Displays connection status (`Connected`, `Waiting Chrome`, or `Offline`) and **Reconnect** action.
 - **Export Background**: Choose **Alpha** (transparent PNG) or **White matte** (flatten transparency over white before sending to studios that handle alpha poorly).
 - **32-Bit Export**: Choose **Standard** (`0.0–1.0` linear → sRGB clamp, matching Photoshop's 0-exposure shadows/midtones for seamless blending on return) or **Tone-map** (hue-preserving highlight roll-off above `0.8` linear so bright HDR detail stays visible to the AI).
-- **Export 16-bit PNG**: Opt-in toggle (`OFF` by default) to export true 16-bit sRGB PNGs from 16-bit and 32-bit Photoshop documents for local studios (such as ComfyUI) that preserve 16-bit precision.
+- **Export 16-bit PNG**: Opt-in toggle (`OFF` by default) to export true 16-bit sRGB PNGs from 16-bit and 32-bit Photoshop documents for local studios (such as ComfyUI) that preserve 16-bit precision. When `OFF`, 16-bit Photoshop documents automatically export color-managed 8-bit sRGB PNGs (the active mode displays in the panel banner, and **Copy** in Chrome's Side Panel falls back to 8-bit if the clipboard rejects 16-bit PNGs while drag-and-drop and Download preserve 16-bit).
 - **Insert as Smart Objects**: Toggle whether placed Photoshop layers remain non-destructive Smart Objects or rasterized pixel layers.
 - **Aspect Ratios (`N/14`)**: Toggle any subset of **`1:1`**, **`16:9`**, **`4:3`**, **`3:4`**, **`9:16`**, **`21:9`**, **`3:2`**, **`2:3`**, **`4:5`**, **`5:4`**, **`4:1`**, **`1:4`**, **`8:1`**, **`1:8`** (minimum 1 active; click **All** to re-enable all 14). Only active ratios appear in the **Inpaint** tab and participate in `Auto` selection—ideal for AI generators that only support specific ratios.
 

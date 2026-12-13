@@ -7,7 +7,7 @@ import {
   DEFAULT_BRIDGE_PORT,
   PROTOCOL_VERSION,
   generateId,
-  generatePairingCode,
+  isPlugaMessage,
   type ConnectionState,
   type PlugaMessage,
   type StatusUpdateMessage,
@@ -17,7 +17,6 @@ export interface BridgeOptions {
   port?: number;
   host?: string;
   allowedOrigins?: string[];
-  pairingExpirySeconds?: number;
   onLog?: (level: 'info' | 'warn' | 'error' | 'debug', msg: string) => void;
 }
 
@@ -27,6 +26,7 @@ export interface ClientConnection {
   id: string;
   authenticated: boolean;
   isAlive: boolean;
+  lastActiveAt: number;
   extensionId?: string;
   pairedAt?: number;
 }
@@ -40,8 +40,7 @@ export class PlugaBridgeServer {
   private wss: WebSocketServer | null = null;
   private keepaliveTimer: ReturnType<typeof setInterval> | null = null;
   private clients: Map<WebSocket, ClientConnection> = new Map();
-  private activePairingCode: string | null = null;
-  private pairingCodeExpiresAt = 0;
+  private jobOwners: Map<string, ClientConnection> = new Map();
   private sessionToken: string | null = null;
   private options: Required<BridgeOptions>;
 
@@ -50,7 +49,6 @@ export class PlugaBridgeServer {
       port: options.port ?? DEFAULT_BRIDGE_PORT,
       host: options.host ?? DEFAULT_BRIDGE_HOST,
       allowedOrigins: options.allowedOrigins ?? [],
-      pairingExpirySeconds: options.pairingExpirySeconds ?? 300,
       onLog:
         options.onLog ??
         ((level, msg) => {
@@ -137,7 +135,6 @@ export class PlugaBridgeServer {
 
         this.httpServer.listen(this.options.port, this.options.host, () => {
           this.log('info', `Pluga Bridge started at ws://${this.options.host}:${this.options.port}`);
-          this.generateNewPairingCode();
           this.startKeepalive();
           resolve();
         });
@@ -155,11 +152,23 @@ export class PlugaBridgeServer {
 
     const activeSockets = Array.from(this.clients.keys());
     this.clients.clear();
+    this.jobOwners.clear();
 
     for (const ws of activeSockets) {
       try {
-        ws.close(1000, 'Bridge shutting down');
-        ws.terminate();
+        if (ws.readyState === WebSocket.OPEN || ws.readyState === WebSocket.CONNECTING) {
+          ws.close(1000, 'Bridge shutting down');
+          const timer = setTimeout(() => {
+            if (ws.readyState !== WebSocket.CLOSED) {
+              try {
+                ws.terminate();
+              } catch {
+                // Ignore terminate errors on closed socket
+              }
+            }
+          }, 100);
+          timer.unref?.();
+        }
       } catch {
         // Ignore already-closed socket errors
       }
@@ -231,17 +240,23 @@ export class PlugaBridgeServer {
     this.keepaliveTimer.unref?.();
   }
 
-  private pruneSupersededClients(current: ClientConnection, type: 'panel' | 'extension'): void {
+  private pruneClosedClients(type: 'panel' | 'extension'): number {
+    let activeCount = 0;
     for (const [ws, existing] of this.clients) {
-      if (existing !== current && existing.type === type) {
-        this.clients.delete(ws);
-        try {
-          ws.close(1000, 'Superseded by newer connection');
-        } catch {
-          // Ignore close errors on stale sockets
+      if (existing.type === type) {
+        if (ws.readyState !== WebSocket.OPEN) {
+          this.clients.delete(ws);
+          for (const [jobId, owner] of this.jobOwners) {
+            if (owner === existing) {
+              this.jobOwners.delete(jobId);
+            }
+          }
+        } else if (existing.authenticated) {
+          activeCount += 1;
         }
       }
     }
+    return activeCount;
   }
 
   private handleConnection(ws: WebSocket): void {
@@ -252,6 +267,7 @@ export class PlugaBridgeServer {
       id: clientId,
       authenticated: false,
       isAlive: true,
+      lastActiveAt: Date.now(),
     };
 
     this.clients.set(ws, client);
@@ -264,8 +280,12 @@ export class PlugaBridgeServer {
     ws.on('message', (data: RawData) => {
       client.isAlive = true;
       try {
-        const msg = JSON.parse(data.toString()) as PlugaMessage;
-        this.handleMessage(client, msg);
+        const parsed: unknown = JSON.parse(data.toString());
+        if (!isPlugaMessage(parsed)) {
+          this.log('warn', `Ignoring malformed message from ${client.id}`);
+          return;
+        }
+        this.handleMessage(client, parsed);
       } catch (err: unknown) {
         const message = err instanceof Error ? err.message : String(err);
         this.log('error', `Failed to parse message: ${message}`);
@@ -284,38 +304,45 @@ export class PlugaBridgeServer {
   private handleMessage(client: ClientConnection, msg: PlugaMessage): void {
     switch (msg.type) {
       case 'EXTENSION_HELLO': {
+        const now = Date.now();
         client.type = 'extension';
         client.extensionId = msg.extensionId;
         client.authenticated = true;
-        client.pairedAt = Date.now();
-        this.pruneSupersededClients(client, 'extension');
+        client.pairedAt = now;
+        client.lastActiveAt = now;
+        const activeCount = this.pruneClosedClients('extension');
         this.sessionToken = this.sessionToken || generateId('session');
 
         this.send(client, {
           id: generateId('msg'),
           type: 'PAIRING_SUCCESS',
-          timestamp: Date.now(),
+          timestamp: now,
           sender: 'bridge',
           sessionToken: this.sessionToken,
         });
 
         this.log('info', 'Chrome Extension auto-paired successfully');
+        if (activeCount > 1) {
+          this.log('warn', `Multiple Chrome Extension connections active (${activeCount}).`);
+        }
         this.broadcastStatus();
         break;
       }
 
       case 'PANEL_HELLO': {
+        const now = Date.now();
         const reconnected = Boolean(msg.sessionId && this.sessionToken && msg.sessionId === this.sessionToken);
         client.type = 'panel';
         client.authenticated = true;
-        client.pairedAt = Date.now();
-        this.pruneSupersededClients(client, 'panel');
+        client.pairedAt = now;
+        client.lastActiveAt = now;
+        const activeCount = this.pruneClosedClients('panel');
         this.sessionToken = this.sessionToken || generateId('session');
 
         this.send(client, {
           id: generateId('msg'),
           type: 'PAIRING_SUCCESS',
-          timestamp: Date.now(),
+          timestamp: now,
           sender: 'bridge',
           sessionToken: this.sessionToken,
         });
@@ -324,36 +351,13 @@ export class PlugaBridgeServer {
           ? 'Photoshop Panel reconnected with valid session'
           : 'Photoshop Panel paired automatically on localhost';
         this.log('info', pairMsg);
-        this.broadcastStatus();
-        break;
-      }
-
-      case 'PAIRING_REQUEST': {
-        if (this.isValidPairingCode(msg.pairingCode)) {
-          client.authenticated = true;
-          client.pairedAt = Date.now();
-          this.sessionToken = generateId('session');
-
-          this.send(client, {
-            id: generateId('msg'),
-            type: 'PAIRING_SUCCESS',
-            timestamp: Date.now(),
-            sender: 'bridge',
-            sessionToken: this.sessionToken,
-          });
-
-          this.log('info', `Pairing successful for ${client.id}`);
-          this.broadcastStatus();
-        } else {
-          this.send(client, {
-            id: generateId('msg'),
-            type: 'PAIRING_FAILED',
-            timestamp: Date.now(),
-            sender: 'bridge',
-            reason: 'Invalid or expired pairing code',
-          });
-          this.log('warn', `Failed pairing attempt for ${client.id}`);
+        if (activeCount > 1) {
+          this.log(
+            'warn',
+            `Multiple Photoshop Panel connections active (${activeCount}). If unintentional, check if Pluga is loaded twice (e.g., installed .ccx + UXP Developer Tool).`
+          );
         }
+        this.broadcastStatus();
         break;
       }
 
@@ -381,8 +385,15 @@ export class PlugaBridgeServer {
 
   private routeMessage(sender: ClientConnection, msg: PlugaMessage): void {
     const jobId = extractJobId(msg);
+    sender.lastActiveAt = Date.now();
 
     if (sender.type === 'panel') {
+      if (msg.type === 'JOB_SUBMIT' && jobId) {
+        this.jobOwners.set(jobId, sender);
+      } else if (msg.type === 'JOB_CANCEL' && jobId) {
+        this.jobOwners.delete(jobId);
+      }
+
       const ext = this.getClient('extension');
       if (ext && ext.ws.readyState === WebSocket.OPEN) {
         this.send(ext, msg);
@@ -400,7 +411,11 @@ export class PlugaBridgeServer {
         });
       }
     } else if (sender.type === 'extension') {
-      const panel = this.getClient('panel');
+      const owner = jobId ? this.jobOwners.get(jobId) : undefined;
+      const panel =
+        owner && owner.ws.readyState === WebSocket.OPEN && this.clients.has(owner.ws)
+          ? owner
+          : this.getClient('panel');
       if (panel && panel.ws.readyState === WebSocket.OPEN) {
         if (msg.type === 'JOB_RESULT') {
           this.log(
@@ -426,11 +441,19 @@ export class PlugaBridgeServer {
           },
         });
       }
+      if (jobId && (msg.type === 'JOB_RESULT' || msg.type === 'JOB_ERROR')) {
+        this.jobOwners.delete(jobId);
+      }
     }
   }
 
   private handleDisconnection(client: ClientConnection, code: number, reason: string): void {
     const wasTracked = this.clients.delete(client.ws);
+    for (const [jobId, owner] of this.jobOwners) {
+      if (owner === client) {
+        this.jobOwners.delete(jobId);
+      }
+    }
     this.log('debug', `Client ${client.id} disconnected (${code}: ${reason})`);
 
     if (!wasTracked) {
@@ -476,13 +499,15 @@ export class PlugaBridgeServer {
   }
 
   private getClient(type: 'panel' | 'extension'): ClientConnection | undefined {
-    let latest: ClientConnection | undefined;
+    let best: ClientConnection | undefined;
     for (const [, client] of this.clients) {
       if (client.type === type && client.authenticated && client.ws.readyState === WebSocket.OPEN) {
-        latest = client;
+        if (!best || client.lastActiveAt >= best.lastActiveAt) {
+          best = client;
+        }
       }
     }
-    return latest;
+    return best;
   }
 
   private isAllowedOrigin(origin: string): boolean {
@@ -518,19 +543,6 @@ export class PlugaBridgeServer {
     }
 
     return false;
-  }
-
-  public generateNewPairingCode(): string {
-    this.activePairingCode = generatePairingCode();
-    this.pairingCodeExpiresAt = Date.now() + this.options.pairingExpirySeconds * 1000;
-    this.log('info', `New pairing code generated: ${this.activePairingCode}`);
-    return this.activePairingCode;
-  }
-
-  public isValidPairingCode(code: string): boolean {
-    if (!this.activePairingCode) return false;
-    if (Date.now() > this.pairingCodeExpiresAt) return false;
-    return this.activePairingCode.toUpperCase() === code.trim().toUpperCase();
   }
 
   private log(level: 'info' | 'warn' | 'error' | 'debug', msg: string): void {

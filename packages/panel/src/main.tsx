@@ -2,6 +2,7 @@ import React from 'react';
 import ReactDOM from 'react-dom/client';
 import { encodeUtf8Direct } from '@pluga/protocol';
 import { App } from './App.js';
+import { connectBridge, disconnectBridge } from './store/app.store.js';
 
 function decodeUtf8Safe(bytes: Uint8Array): string {
   const chunks: string[] = [];
@@ -73,7 +74,11 @@ function isElementNode(candidate: unknown): candidate is HTMLElement {
 }
 
 function resolveMountContainer(targetRoot?: unknown): HTMLElement | null {
-  if (typeof document !== 'undefined') {
+  if (typeof window !== 'undefined') {
+  window.addEventListener('beforeunload', () => disconnectBridge());
+}
+
+if (typeof document !== 'undefined') {
     const docRoot = document.getElementById('root');
     if (isElementNode(docRoot)) {
       return docRoot;
@@ -119,6 +124,18 @@ function mountApp(targetRoot?: unknown): void {
   }
 }
 
+function unmountApp(): void {
+  if (reactRoot) {
+    try {
+      reactRoot.unmount();
+    } catch {
+      // Ignore unmount errors during host teardown
+    }
+    reactRoot = null;
+  }
+  isMounted = false;
+}
+
 interface UxpEntrypointsModule {
   entrypoints?: {
     setup?: (config: {
@@ -158,23 +175,34 @@ try {
     setupFn({
       plugin: {
         create() {},
-        destroy() {},
+        destroy() {
+          disconnectBridge();
+        },
       },
       panels: {
         'pluga.panel': {
           create(rootNode) {
             mountApp(rootNode);
+            connectBridge();
           },
           show(rootNode) {
             mountApp(rootNode);
+            connectBridge();
           },
-          destroy() {},
+          destroy() {
+            disconnectBridge();
+            unmountApp();
+          },
         },
       },
     });
   }
 } catch {
   // Ignore standalone non-UXP environment notice
+}
+
+if (typeof window !== 'undefined') {
+  window.addEventListener('beforeunload', () => disconnectBridge());
 }
 
 if (typeof document !== 'undefined') {

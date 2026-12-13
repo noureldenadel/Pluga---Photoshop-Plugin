@@ -44,10 +44,6 @@ export function encodeUtf8Direct(str: string): Uint8Array {
   return new Uint8Array(utf8);
 }
 
-export function encodeUtf8(str: string): Uint8Array {
-  return encodeUtf8Direct(str);
-}
-
 export function sha256Sync(data: string | Uint8Array): string {
   const bytes = typeof data === 'string' ? encodeUtf8Direct(data) : data;
 
@@ -135,22 +131,6 @@ export async function sha256(data: string | Uint8Array): Promise<string> {
     }
   }
   return sha256Sync(data);
-}
-
-function secureRandomIndex(max: number): number {
-  if (typeof globalThis !== 'undefined' && globalThis.crypto?.getRandomValues) {
-    const arr = new Uint32Array(1);
-    globalThis.crypto.getRandomValues(arr);
-    return arr[0] % max;
-  }
-  return Math.floor(Math.random() * max);
-}
-
-export function generatePairingCode(): string {
-  const chars = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
-  const part1 = Array.from({ length: 2 }, () => chars[secureRandomIndex(chars.length)]).join('');
-  const part2 = Array.from({ length: 3 }, () => chars[secureRandomIndex(chars.length)]).join('');
-  return `${part1}-${part2}`;
 }
 
 export function generateId(prefix = 'id'): string {

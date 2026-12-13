@@ -5,7 +5,9 @@ import {
   DEFAULT_BRIDGE_URL,
   PROTOCOL_VERSION,
   STORAGE_KEYS,
+  SUPPORTED_IMAGE_EXTENSIONS,
   generateId,
+  isPlugaMessage,
   ChunkReassembler,
   type ChunkPayload,
   type Job,
@@ -38,21 +40,6 @@ let storageReady: Promise<void> = Promise.resolve();
 const interceptedDownloadIds = new Set<number>();
 const pendingCancels = new Map<number, Promise<void>>();
 
-const IMAGE_EXTENSIONS = [
-  '.png',
-  '.jpg',
-  '.jpeg',
-  '.webp',
-  '.gif',
-  '.bmp',
-  '.tiff',
-  '.tif',
-  '.avif',
-  '.jfif',
-  '.exr',
-  '.hdr',
-];
-
 export function isImageDownload(
   item: Pick<chrome.downloads.DownloadItem, 'mime' | 'url' | 'filename'> & { finalUrl?: string }
 ): boolean {
@@ -60,7 +47,7 @@ export function isImageDownload(
   const url = (item.url || '').toLowerCase().split('?')[0];
   const finalUrl = (item.finalUrl || '').toLowerCase().split('?')[0];
   const filename = (item.filename || '').toLowerCase();
-  return IMAGE_EXTENSIONS.some(
+  return SUPPORTED_IMAGE_EXTENSIONS.some(
     (ext) => filename.endsWith(ext) || url.endsWith(ext) || finalUrl.endsWith(ext)
   );
 }
@@ -209,9 +196,11 @@ function connectToBridge(): void {
   }
 
   try {
-    bridgeWs = new WebSocket(DEFAULT_BRIDGE_URL);
+    const socket = new WebSocket(DEFAULT_BRIDGE_URL);
+    bridgeWs = socket;
 
-    bridgeWs.onopen = () => {
+    socket.onopen = () => {
+      if (bridgeWs !== socket) return;
       chrome.storage.local.set({ bridgeConnected: true }).catch(() => {});
 
       sendToBridge({
@@ -226,25 +215,30 @@ function connectToBridge(): void {
       startKeepAlive();
     };
 
-    bridgeWs.onmessage = (event: MessageEvent<string>) => {
+    socket.onmessage = (event: MessageEvent<string>) => {
+      if (bridgeWs !== socket) return;
       wsMessageQueue = wsMessageQueue
         .then(async () => {
-          const msg = JSON.parse(String(event.data)) as PlugaMessage;
-          await handleBridgeMessage(msg);
+          const parsed: unknown = JSON.parse(String(event.data));
+          if (!isPlugaMessage(parsed)) return;
+          await handleBridgeMessage(parsed);
         })
         .catch((err: unknown) => {
           console.error('[Pluga BG] Error handling incoming message:', err);
         });
     };
 
-    bridgeWs.onclose = () => {
+    socket.onclose = () => {
+      if (bridgeWs !== socket) return;
+      bridgeWs = null;
       chrome.storage.local.set({ bridgeConnected: false }).catch(() => {});
       stopKeepAlive();
       scheduleReconnect();
     };
 
-    bridgeWs.onerror = () => {
-      bridgeWs?.close();
+    socket.onerror = () => {
+      if (bridgeWs !== socket) return;
+      socket.close();
     };
   } catch (err: unknown) {
     console.error('[Pluga BG] Failed to create WebSocket:', err);
@@ -631,6 +625,7 @@ async function interceptDownloadOnce(item: chrome.downloads.DownloadItem): Promi
       await cancelAndEraseDownload(item.id);
     } finally {
       resolveCancelGate();
+      pendingCancels.delete(item.id);
     }
   }
 }

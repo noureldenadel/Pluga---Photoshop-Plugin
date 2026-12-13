@@ -19,7 +19,7 @@ export interface ProviderErrorCallback {
 }
 
 export interface ProviderStatusCallback {
-  (state: ConnectionState, pairingCode?: string, details?: string): void;
+  (state: ConnectionState, details?: string): void;
 }
 
 export interface IPlugaProvider {

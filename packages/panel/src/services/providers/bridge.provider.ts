@@ -3,9 +3,9 @@ import {
   chunkPayload,
   DEFAULT_BRIDGE_URL,
   generateId,
+  isPlugaMessage,
   PROTOCOL_VERSION,
   STORAGE_KEYS,
-  type ConnectionState,
   type Job,
   type JobResultVariant,
   type JobSubmitMessage,
@@ -21,6 +21,14 @@ import type {
 } from './provider.interface.js';
 
 const MAX_WS_BUFFERED_BYTES = 2 * 1024 * 1024; // 2 MB backpressure watermark
+
+interface PlugaBridgeGlobal {
+  __plugaActiveBridgeProvider?: ExtensionBridgeProvider;
+}
+
+function getBridgeGlobal(): PlugaBridgeGlobal {
+  return globalThis as unknown as PlugaBridgeGlobal;
+}
 
 function readSessionToken(): string | undefined {
   try {
@@ -75,27 +83,6 @@ export class ExtensionBridgeProvider implements IPlugaProvider {
     void this.connect();
   }
 
-  public async testHttpHealth(): Promise<{
-    ok: boolean;
-    status?: number;
-    data?: Record<string, unknown>;
-    error?: string;
-  }> {
-    try {
-      const httpUrl = this.wsUrl.replace(/^ws:/i, 'http:').replace(/^wss:/i, 'https:');
-      const res = await fetch(`${httpUrl}/health`, { method: 'GET' });
-      const data = (await res.json()) as Record<string, unknown>;
-      const state = typeof data.state === 'string' ? (data.state as ConnectionState) : undefined;
-      if (state) {
-        this.statusCallback?.(state);
-      }
-      return { ok: res.ok, status: res.status, data };
-    } catch (err: unknown) {
-      const message = err instanceof Error ? err.message : String(err);
-      return { ok: false, error: message };
-    }
-  }
-
   public async connect(): Promise<void> {
     if (this.reconnectTimer) {
       clearTimeout(this.reconnectTimer);
@@ -113,10 +100,19 @@ export class ExtensionBridgeProvider implements IPlugaProvider {
       return;
     }
 
-    try {
-      this.ws = new WebSocket(this.wsUrl);
+    const bridgeGlobal = getBridgeGlobal();
+    const existingProvider = bridgeGlobal.__plugaActiveBridgeProvider;
+    if (existingProvider && existingProvider !== this) {
+      existingProvider.disconnect();
+    }
+    bridgeGlobal.__plugaActiveBridgeProvider = this;
 
-      this.ws.onopen = () => {
+    try {
+      const socket = new WebSocket(this.wsUrl);
+      this.ws = socket;
+
+      socket.onopen = () => {
+        if (this.ws !== socket) return;
         if (this.reconnectTimer) {
           clearTimeout(this.reconnectTimer);
           this.reconnectTimer = null;
@@ -132,31 +128,40 @@ export class ExtensionBridgeProvider implements IPlugaProvider {
         });
       };
 
-      this.ws.onmessage = (event: MessageEvent<string>) => {
+      socket.onmessage = (event: MessageEvent<string>) => {
+        if (this.ws !== socket) return;
         try {
-          const msg = JSON.parse(String(event.data)) as PlugaMessage;
-          this.handleIncomingMessage(msg);
+          const parsed: unknown = JSON.parse(String(event.data));
+          if (!isPlugaMessage(parsed)) return;
+          this.handleIncomingMessage(parsed);
         } catch (err: unknown) {
           console.warn('[BridgeProvider] Error parsing message:', err);
         }
       };
 
-      this.ws.onclose = () => {
-        this.statusCallback?.('bridge_offline', undefined, 'WebSocket disconnected');
+      socket.onclose = () => {
+        if (this.ws !== socket) return;
+        this.ws = null;
+        this.statusCallback?.('bridge_offline', 'WebSocket disconnected');
         this.scheduleReconnect();
       };
 
-      this.ws.onerror = () => {
-        this.statusCallback?.('bridge_offline', undefined, 'Connection failed');
+      socket.onerror = () => {
+        if (this.ws !== socket) return;
+        this.statusCallback?.('bridge_offline', 'Connection failed');
       };
     } catch (err: unknown) {
       const message = err instanceof Error ? err.message : String(err);
-      this.statusCallback?.('bridge_offline', undefined, message);
+      this.statusCallback?.('bridge_offline', message);
       this.scheduleReconnect();
     }
   }
 
   public disconnect(): void {
+    const bridgeGlobal = getBridgeGlobal();
+    if (bridgeGlobal.__plugaActiveBridgeProvider === this) {
+      delete bridgeGlobal.__plugaActiveBridgeProvider;
+    }
     if (this.reconnectTimer) {
       clearTimeout(this.reconnectTimer);
       this.reconnectTimer = null;
@@ -206,18 +211,13 @@ export class ExtensionBridgeProvider implements IPlugaProvider {
         break;
       }
 
-      case 'PAIRING_OFFER': {
-        this.statusCallback?.('waiting_browser', msg.pairingCode);
-        break;
-      }
-
       case 'PAIRING_SUCCESS': {
         saveSessionToken(msg.sessionToken);
         break;
       }
 
       case 'STATUS_UPDATE': {
-        this.statusCallback?.(msg.state, undefined, msg.details);
+        this.statusCallback?.(msg.state, msg.details);
         break;
       }
 

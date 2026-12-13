@@ -1,5 +1,6 @@
 import {
   STORAGE_KEYS,
+  SUPPORTED_IMAGE_EXTENSIONS,
   base64ToBytes,
   ensurePngDataUrl,
   getAspectRatioString,
@@ -80,8 +81,7 @@ async function init(): Promise<void> {
       renderSession();
     }
     if (msg.type === 'MANUAL_JOB_ERROR') {
-      if (btnSendPs) btnSendPs.disabled = false;
-      if (btnSendPsLabel) btnSendPsLabel.textContent = `Send (${activeSession?.variations.length || 0})`;
+      restoreSendButton();
       alert(msg.error?.message || 'Failed to deliver generations to Photoshop.');
     }
   });
@@ -97,6 +97,20 @@ async function loadState(): Promise<void> {
   updateBridgeStatus(Boolean(data.bridgeConnected));
   updateAutoInterceptUI(data[STORAGE_KEYS.AUTO_INTERCEPT] !== false);
   renderSession();
+}
+
+function restoreSendButton(): void {
+  if (!btnSendPs || !btnSendPsLabel) return;
+  if (isUpscaleSession(activeSession)) {
+    const tiles = activeSession?.job?.upscale?.tiles ?? [];
+    const doneCount = tiles.filter((t) => getTileResult(activeSession!, t.index)).length;
+    btnSendPs.disabled = doneCount === 0;
+    btnSendPsLabel.textContent = `Stitch (${doneCount}/${tiles.length})`;
+  } else {
+    const count = activeSession?.variations.length || 0;
+    btnSendPs.disabled = count === 0;
+    btnSendPsLabel.textContent = `Send (${count})`;
+  }
 }
 
 function updateAutoInterceptUI(enabled: boolean): void {
@@ -310,16 +324,10 @@ function makeElementDraggable(box: HTMLElement, base64: string, filename: string
   });
 }
 
-async function toPngBlob(base64OrDataUrl: string): Promise<Blob> {
-  const mime = detectMimeType(base64OrDataUrl);
-  const bytes = base64ToBytes(base64OrDataUrl);
-  const buffer = new Uint8Array(bytes.byteLength);
-  buffer.set(bytes);
-
-  if (mime === 'image/png') {
-    return new Blob([buffer], { type: 'image/png' });
-  }
-
+async function rasterizeTo8BitPngBlob(
+  base64OrDataUrl: string,
+  fallbackBytes: Uint8Array<ArrayBuffer>
+): Promise<Blob> {
   const dataUrl = ensurePngDataUrl(base64OrDataUrl);
   const img = new Image();
   await new Promise<void>((resolve, reject) => {
@@ -333,7 +341,7 @@ async function toPngBlob(base64OrDataUrl: string): Promise<Blob> {
   canvas.height = img.naturalHeight || 1;
   const ctx = canvas.getContext('2d');
   if (!ctx) {
-    return new Blob([buffer], { type: 'image/png' });
+    return new Blob([fallbackBytes], { type: 'image/png' });
   }
   ctx.drawImage(img, 0, 0);
 
@@ -345,10 +353,35 @@ async function toPngBlob(base64OrDataUrl: string): Promise<Blob> {
   });
 }
 
+async function toPngBlob(base64OrDataUrl: string): Promise<Blob> {
+  const mime = detectMimeType(base64OrDataUrl);
+  const bytes = base64ToBytes(base64OrDataUrl);
+  const buffer = new Uint8Array(bytes.byteLength);
+  buffer.set(bytes);
+
+  if (mime === 'image/png') {
+    return new Blob([buffer], { type: 'image/png' });
+  }
+
+  return rasterizeTo8BitPngBlob(base64OrDataUrl, buffer);
+}
+
 async function copyImageToClipboard(base64: string, btnElement?: HTMLButtonElement): Promise<void> {
   try {
     const pngBlob = await toPngBlob(base64);
-    await navigator.clipboard.write([new ClipboardItem({ 'image/png': pngBlob })]);
+    try {
+      await navigator.clipboard.write([new ClipboardItem({ 'image/png': pngBlob })]);
+    } catch (clipErr) {
+      if (detectMimeType(base64) !== 'image/png') {
+        throw clipErr;
+      }
+      // Chromium clipboard rejects 16-bit PNGs in some builds; retry with an 8-bit canvas raster
+      const bytes = base64ToBytes(base64);
+      const buffer = new Uint8Array(bytes.byteLength);
+      buffer.set(bytes);
+      const fallbackBlob = await rasterizeTo8BitPngBlob(base64, buffer);
+      await navigator.clipboard.write([new ClipboardItem({ 'image/png': fallbackBlob })]);
+    }
 
     if (btnElement) {
       const originalText = btnElement.textContent;
@@ -510,8 +543,7 @@ function renderTiles(): void {
       e.preventDefault();
       e.stopPropagation();
       cell.classList.remove('drag-over');
-      void armTile(tile.index);
-      handleDataTransferDrop(e.dataTransfer);
+      void armTile(tile.index).then(() => handleDataTransferDrop(e.dataTransfer));
     });
 
     tilesGrid.appendChild(cell);
@@ -592,8 +624,7 @@ function setupEventListeners(): void {
           activeSession = null;
           renderSession();
         } else {
-          btnSendPs.disabled = false;
-          btnSendPsLabel.textContent = `Send (${activeSession?.variations.length || 0})`;
+          restoreSendButton();
           if (res?.error) {
             alert(res.error);
           }
@@ -721,12 +752,14 @@ function readFileAsDataUrl(file: File): Promise<string> {
 async function processUploadedFiles(files: File[]): Promise<void> {
   const session = await ensureActiveSession();
 
-  const imageFiles = files.filter(
-    (f) =>
+  const imageFiles = files.filter((f) => {
+    const lowerName = f.name.toLowerCase();
+    return (
       f.type.startsWith('image/') ||
-      /\.(png|jpe?g|webp|gif|bmp|tiff|avif|svg)$/i.test(f.name) ||
+      SUPPORTED_IMAGE_EXTENSIONS.some((ext) => lowerName.endsWith(ext)) ||
       (!f.type && f.size > 0)
-  );
+    );
+  });
 
   if (imageFiles.length === 0) {
     return;

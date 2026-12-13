@@ -27,13 +27,6 @@ import { PhotoshopService, type CanvasSelectionInfo } from '../services/photosho
 
 export type AppTab = 'main' | 'settings';
 
-export interface HealthCheckResult {
-  ok: boolean;
-  status?: number;
-  data?: Record<string, unknown>;
-  error?: string;
-}
-
 export interface AppState {
   activeTab: AppTab;
   setActiveTab: (tab: AppTab) => void;
@@ -49,10 +42,8 @@ export interface AppState {
   dismissUndoToast: () => void;
 
   connectionState: ConnectionState;
-  pairingCode: string | null;
   statusDetails: string | null;
   reconnect: () => void;
-  testHttpHealth: () => Promise<HealthCheckResult>;
 
   mode: JobMode;
   setMode: (mode: JobMode) => void;
@@ -155,6 +146,8 @@ function isSameCanvasInfo(a: CanvasSelectionInfo | null, b: CanvasSelectionInfo 
     a.docDimensions?.width === b.docDimensions?.width &&
     a.docDimensions?.height === b.docDimensions?.height &&
     a.hasSelection === b.hasSelection &&
+    a.bitDepth === b.bitDepth &&
+    a.activeLayerName === b.activeLayerName &&
     isSameBox(a.selectionBounds, b.selectionBounds)
   );
 }
@@ -162,6 +155,8 @@ function isSameCanvasInfo(a: CanvasSelectionInfo | null, b: CanvasSelectionInfo 
 const initialSettings = loadPersistedSettings();
 const bridgeProviderInstance = new ExtensionBridgeProvider(initialSettings.bridgeUrl);
 const activeProvider: IPlugaProvider = bridgeProviderInstance;
+let featherDebounceTimer: ReturnType<typeof setTimeout> | null = null;
+let isRestoringUndo = false;
 
 export const useAppStore = create<AppState>((set, get) => {
   const finishUpscale = async (job: Job, variants: JobResultVariant[]): Promise<void> => {
@@ -229,30 +224,38 @@ export const useAppStore = create<AppState>((set, get) => {
     lastDiscardedJob: null,
     undoToastMessage: null,
     undoDiscard: async () => {
+      if (isRestoringUndo) return;
       const state = get();
       const lastJob = state.lastDiscardedJob;
       if (!lastJob || lastJob.results.length === 0) return;
 
-      const restoredJob: Job = { ...lastJob, status: 'done' };
-      const inserted = await PhotoshopService.insertGenerationLayers(
-        restoredJob,
-        0,
-        state.settings.insertAsSmartObject
-      );
-      set({
-        currentJob: restoredJob,
-        selectedVariantIndex: 0,
-        focusedVariantIndex: 0,
-        selectedVariantIndices: [0],
-        activeLayerIds: inserted.layerIds,
-        lastDiscardedJob: null,
-        undoToastMessage: null,
-      });
+      isRestoringUndo = true;
+      try {
+        const restoredJob: Job = { ...lastJob, status: 'done' };
+        const inserted = await PhotoshopService.insertGenerationLayers(
+          restoredJob,
+          0,
+          state.settings.insertAsSmartObject
+        );
+        set({
+          currentJob: restoredJob,
+          selectedVariantIndex: 0,
+          focusedVariantIndex: 0,
+          selectedVariantIndices: [0],
+          activeLayerIds: inserted.layerIds,
+          lastDiscardedJob: null,
+          undoToastMessage: null,
+        });
+      } catch (err: unknown) {
+        const message = err instanceof Error ? err.message : 'Failed to restore discarded layers';
+        set({ lastError: { type: 'UNKNOWN', message } });
+      } finally {
+        isRestoringUndo = false;
+      }
     },
     dismissUndoToast: () => set({ undoToastMessage: null, lastDiscardedJob: null }),
 
     connectionState: 'bridge_offline',
-    pairingCode: null,
     statusDetails: null,
 
     reconnect: () => {
@@ -260,15 +263,11 @@ export const useAppStore = create<AppState>((set, get) => {
       void activeProvider.connect();
     },
 
-    testHttpHealth: async () => {
-      return bridgeProviderInstance.testHttpHealth();
-    },
-
     mode: 'inpaint',
     setMode: (mode) => set({ mode }),
     ratio:
       initialSettings.ratioDefault === 'auto'
-        ? initialSettings.enabledRatios[0] ?? '1:1'
+        ? 'auto'
         : initialSettings.enabledRatios.includes(initialSettings.ratioDefault)
         ? initialSettings.ratioDefault
         : 'auto',
@@ -291,10 +290,16 @@ export const useAppStore = create<AppState>((set, get) => {
     maskFeather: 12,
     setMaskFeather: async (maskFeather) => {
       set({ maskFeather });
-      const state = get();
-      if (state.mode === 'inpaint' && state.activeLayerIds.length > 0) {
-        await PhotoshopService.setMaskFeather(state.activeLayerIds, maskFeather);
+      if (featherDebounceTimer) {
+        clearTimeout(featherDebounceTimer);
       }
+      featherDebounceTimer = setTimeout(() => {
+        featherDebounceTimer = null;
+        const state = get();
+        if (state.mode === 'inpaint' && state.activeLayerIds.length > 0) {
+          void PhotoshopService.setMaskFeather(state.activeLayerIds, state.maskFeather);
+        }
+      }, 100);
     },
     maskExpand: 0,
     setMaskExpand: (maskExpand) => set({ maskExpand }),
@@ -546,6 +551,10 @@ export const useAppStore = create<AppState>((set, get) => {
           focusedVariantIndex: index,
         };
       });
+      const state = get();
+      if (state.activeLayerIds.length > 0) {
+        void PhotoshopService.selectVariantLayer(state.activeLayerIds, index);
+      }
     },
 
     selectAllVariants: () => {
@@ -698,10 +707,9 @@ export const useAppStore = create<AppState>((set, get) => {
   };
 });
 
-activeProvider.onStatusChange((connectionState, pairingCode, details) => {
+activeProvider.onStatusChange((connectionState, details) => {
   useAppStore.setState({
     connectionState,
-    pairingCode: pairingCode || null,
     statusDetails: details || null,
   });
 });
@@ -709,6 +717,14 @@ activeProvider.onStatusChange((connectionState, pairingCode, details) => {
 activeProvider.onExternalResult?.((jobId, variants) => {
   void useAppStore.getState().handleExternalResult(jobId, variants);
 });
+
+export function connectBridge(): void {
+  void activeProvider.connect();
+}
+
+export function disconnectBridge(): void {
+  activeProvider.disconnect();
+}
 
 if (typeof window !== 'undefined') {
   void activeProvider.connect();

@@ -12,6 +12,7 @@ import {
   getTileSeamEdges,
   MIN_IMAGE_BASE64_LENGTH,
   normalizePhotoshop16ToRgba16,
+  normalizePhotoshop16ToRgba8,
   normalizeToRgba8,
   type AspectRatioType,
   type BoundingBox,
@@ -268,6 +269,12 @@ function parseUnitValue(v: PsUnitValue | undefined, fallback = 0): number {
 }
 
 export function parseBitDepth(raw: unknown): DocumentBitDepth {
+  if (typeof raw === 'object' && raw !== null) {
+    const obj = raw as { _value?: unknown; value?: unknown };
+    if (obj._value !== undefined) return parseBitDepth(obj._value);
+    if (obj.value !== undefined) return parseBitDepth(obj.value);
+    return 8;
+  }
   if (raw === 32) return 32;
   if (raw === 16) return 16;
   if (raw === 8) return 8;
@@ -579,9 +586,7 @@ export class PhotoshopService {
   ): Promise<string> {
     const { bitDepth } = await this.getDocumentColorInfo(doc);
     const shouldSkipQuickExport =
-      exportAlphaMode === 'white_matte' ||
-      bitDepth === 32 ||
-      (bitDepth === 16 && export16BitPng);
+      exportAlphaMode === 'white_matte' || bitDepth >= 16;
 
     if (!shouldSkipQuickExport) {
       try {
@@ -1119,7 +1124,18 @@ export class PhotoshopService {
     let debounceTimer: ReturnType<typeof setTimeout> | null = null;
     let fallbackInterval: ReturnType<typeof setInterval> | null = null;
 
-    const events = ['set', 'select', 'open', 'close', 'make', 'delete'];
+    const events = [
+      'set',
+      'select',
+      'open',
+      'close',
+      'make',
+      'delete',
+      'convertMode',
+      'crop',
+      'canvasSize',
+      'imageSize',
+    ];
 
     if (psAction && typeof psAction.addNotificationListener === 'function') {
       try {
@@ -1172,17 +1188,29 @@ export class PhotoshopService {
     if (!psImaging) {
       throw new Error('Photoshop Imaging API unavailable.');
     }
-    if (!useSrgbProfile) {
-      return psImaging.getPixels(options);
-    }
+    const imaging = psImaging;
+    const tryGet = async (opts: Record<string, unknown>): Promise<PsPixelsResult> => {
+      if (!useSrgbProfile) {
+        return imaging.getPixels(opts);
+      }
+      try {
+        return await imaging.getPixels({
+          ...opts,
+          colorProfile: SRGB_COLOR_PROFILE,
+        });
+      } catch {
+        // Retry without explicit profile if the active document mode rejects sRGB conversion
+        return imaging.getPixels(opts);
+      }
+    };
+
     try {
-      return await psImaging.getPixels({
-        ...options,
-        colorProfile: SRGB_COLOR_PROFILE,
-      });
-    } catch {
-      // Retry without explicit profile if the active document mode rejects sRGB conversion
-      return psImaging.getPixels(options);
+      return await tryGet(options);
+    } catch (firstErr) {
+      if (options.componentSize !== undefined && options.componentSize !== -1) {
+        return tryGet({ ...options, componentSize: -1 });
+      }
+      throw firstErr;
     }
   }
 
@@ -1209,8 +1237,7 @@ export class PhotoshopService {
         ? { bitDepth: 16, data: new Uint16Array(finalWidth * finalHeight * 4) }
         : { bitDepth: 8, data: new Uint8Array(finalWidth * finalHeight * 4) };
 
-    const requestComponentSize: DocumentBitDepth =
-      docBitDepth === 32 ? 32 : want16BitOutput ? 16 : 8;
+    const requestComponentSize: DocumentBitDepth = docBitDepth;
     const useSrgbProfile = requestComponentSize !== 32;
 
     let pixels: PsPixelsResult | null = null;
@@ -1279,10 +1306,15 @@ export class PhotoshopService {
               data: convertFloat32ToRgba8(rawBuffer, srcW, srcH, components, hdrExportMode),
             };
       } else if (rawBuffer instanceof Uint16Array) {
-        normalized = {
-          bitDepth: 16,
-          data: normalizePhotoshop16ToRgba16(rawBuffer, srcW, srcH, components, true),
-        };
+        normalized = want16BitOutput
+          ? {
+              bitDepth: 16,
+              data: normalizePhotoshop16ToRgba16(rawBuffer, srcW, srcH, components),
+            }
+          : {
+              bitDepth: 8,
+              data: normalizePhotoshop16ToRgba8(rawBuffer, srcW, srcH, components),
+            };
       } else {
         normalized = {
           bitDepth: 8,
@@ -1307,36 +1339,32 @@ export class PhotoshopService {
       const offsetX = srcLeft - crop.x;
       const offsetY = srcTop - crop.y;
       if (normalized.bitDepth === 16) {
-        const unscaledCrop = new Uint16Array(crop.w * crop.h * 4);
-        for (let sy = 0; sy < srcH; sy++) {
-          const dy = sy + offsetY;
-          if (dy < 0 || dy >= crop.h) continue;
-          const copyStartX = Math.max(0, -offsetX);
-          const copyEndX = Math.min(srcW, crop.w - offsetX);
-          if (copyEndX <= copyStartX) continue;
-          const srcStart = (sy * srcW + copyStartX) * 4;
-          const srcEnd = (sy * srcW + copyEndX) * 4;
-          const dstStart = (dy * crop.w + (copyStartX + offsetX)) * 4;
-          unscaledCrop.set(normalized.data.subarray(srcStart, srcEnd), dstStart);
-        }
+        const unscaledCrop = this.blitIntoCrop(
+          normalized.data,
+          new Uint16Array(crop.w * crop.h * 4),
+          srcW,
+          srcH,
+          crop.w,
+          crop.h,
+          offsetX,
+          offsetY
+        );
         return {
           bitDepth: 16,
           data: resampleRgbaBilinear(unscaledCrop, crop.w, crop.h, finalWidth, finalHeight),
         };
       }
 
-      const unscaledCrop = new Uint8Array(crop.w * crop.h * 4);
-      for (let sy = 0; sy < srcH; sy++) {
-        const dy = sy + offsetY;
-        if (dy < 0 || dy >= crop.h) continue;
-        const copyStartX = Math.max(0, -offsetX);
-        const copyEndX = Math.min(srcW, crop.w - offsetX);
-        if (copyEndX <= copyStartX) continue;
-        const srcStart = (sy * srcW + copyStartX) * 4;
-        const srcEnd = (sy * srcW + copyEndX) * 4;
-        const dstStart = (dy * crop.w + (copyStartX + offsetX)) * 4;
-        unscaledCrop.set(normalized.data.subarray(srcStart, srcEnd), dstStart);
-      }
+      const unscaledCrop = this.blitIntoCrop(
+        normalized.data,
+        new Uint8Array(crop.w * crop.h * 4),
+        srcW,
+        srcH,
+        crop.w,
+        crop.h,
+        offsetX,
+        offsetY
+      );
 
       return {
         bitDepth: 8,
@@ -1351,6 +1379,34 @@ export class PhotoshopService {
     } finally {
       pixels?.imageData.dispose();
     }
+  }
+
+  private static blitIntoCrop<T extends Uint8Array | Uint16Array>(
+    src: T,
+    dst: T,
+    srcW: number,
+    srcH: number,
+    cropW: number,
+    cropH: number,
+    offsetX: number,
+    offsetY: number
+  ): T {
+    for (let sy = 0; sy < srcH; sy++) {
+      const dy = sy + offsetY;
+      if (dy < 0 || dy >= cropH) continue;
+      const copyStartX = Math.max(0, -offsetX);
+      const copyEndX = Math.min(srcW, cropW - offsetX);
+      if (copyEndX <= copyStartX) continue;
+      const srcStart = (sy * srcW + copyStartX) * 4;
+      const srcEnd = (sy * srcW + copyEndX) * 4;
+      const dstStart = (dy * cropW + (copyStartX + offsetX)) * 4;
+      if (src instanceof Uint16Array && dst instanceof Uint16Array) {
+        dst.set(src.subarray(srcStart, srcEnd), dstStart);
+      } else if (src instanceof Uint8Array && dst instanceof Uint8Array) {
+        dst.set(src.subarray(srcStart, srcEnd), dstStart);
+      }
+    }
+    return dst;
   }
 
   private static async restoreSelectedLayerIds(layerIds: number[]): Promise<void> {
@@ -1634,7 +1690,13 @@ export class PhotoshopService {
           if (sourceColorInfo.bitDepth === 16 || sourceColorInfo.bitDepth === 32) {
             try {
               await action.batchPlay(
-                [{ _obj: 'convertMode', depth: sourceColorInfo.bitDepth }],
+                [
+                  {
+                    _obj: 'convertMode',
+                    depth: sourceColorInfo.bitDepth,
+                    _options: { dialogOptions: 'dontDisplay' },
+                  },
+                ],
                 { synchronousExecution: true }
               );
             } catch (depthErr: unknown) {
@@ -1844,7 +1906,7 @@ export class PhotoshopService {
                 },
                 targetSize: { width: outW, height: outH },
                 colorSpace: 'RGB',
-                componentSize: 8,
+                componentSize: -1,
               },
               bitDepth !== 32
             );
@@ -1954,6 +2016,7 @@ export class PhotoshopService {
               const isVisible = i === selectedVariantIndex;
 
               let currentLayerId = 0;
+              let layerCreated = false;
 
               if (variant.previewBase64 && variant.previewBase64.length > MIN_IMAGE_BASE64_LENGTH) {
                 const placedSuccess = await this.placeBase64ImageAsLayer(
@@ -1961,8 +2024,9 @@ export class PhotoshopService {
                   `pluga_var_${i}`,
                   asSmartObject
                 );
-
-                if (!placedSuccess && psAction) {
+                if (placedSuccess) {
+                  layerCreated = true;
+                } else if (psAction) {
                   const layerResult = await psAction.batchPlay(
                     [
                       {
@@ -1974,6 +2038,7 @@ export class PhotoshopService {
                     { synchronousExecution: true }
                   );
                   currentLayerId = layerResult[0]?.layerID || doc.activeLayers?.[0]?.id || 0;
+                  layerCreated = currentLayerId > 0;
 
                   // decodeImageData produces 8-bit buffers; only use putPixels fallback on 8-bit documents
                   if (psImaging && currentLayerId && targetDocBitDepth === 8) {
@@ -2003,6 +2068,10 @@ export class PhotoshopService {
                     }
                   }
                 }
+              }
+
+              if (!layerCreated) {
+                continue;
               }
 
               const activeLayer = doc.activeLayers?.[0];
@@ -2250,6 +2319,5 @@ export class PhotoshopService {
     }
   }
 
-  public static finalizeAcceptedVariants = PhotoshopService.finalizeAcceptedLayers;
   public static selectVariantLayer = PhotoshopService.setVariantVisibility;
 }

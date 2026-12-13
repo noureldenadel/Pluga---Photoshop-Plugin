@@ -1,7 +1,6 @@
 import React from 'react';
 import { STANDARD_RATIOS, type StandardRatio } from '@pluga/protocol';
 import { useAppStore } from '../store/app.store.js';
-import { Icon } from './Icon.js';
 
 export const SettingsScreen: React.FC = () => {
   const settings = useAppStore((s) => s.settings);
@@ -26,50 +25,18 @@ export const SettingsScreen: React.FC = () => {
 
   return (
     <div className="panel-scroll-content">
-      <div className="sp-card" style={{ marginBottom: '10px' }}>
-        <div className="sp-card-header">
-          <div>
-            <div className="sp-card-title">Bridge</div>
-            <div
-              style={{
-                fontSize: '11.5px',
-                fontWeight: 600,
-                color: isConnected ? 'var(--accent-success)' : 'var(--text-main)',
-                display: 'flex',
-                alignItems: 'center',
-                marginTop: '3px',
-              }}
-            >
-              <span
-                className={`status-dot ${
-                  isConnected
-                    ? 'dot-connected'
-                    : connectionState === 'bridge_offline'
-                    ? 'dot-offline'
-                    : 'dot-waiting'
-                }`}
-              />
-              <span>
-                {isConnected
-                  ? 'Connected'
-                  : connectionState === 'bridge_offline'
-                  ? 'Offline'
-                  : 'Waiting Chrome'}
-              </span>
-            </div>
-          </div>
+      <div className="sp-section">
+        <div className="sp-field-header-row">
+          <span className="sp-field-label">Bridge</span>
           <div
             className="sp-btn-secondary"
             onClick={reconnect}
             role="button"
             tabIndex={0}
           >
-            <Icon name="refresh" size={10} style={{ marginRight: '4px' }} />
             <span>Reconnect</span>
           </div>
         </div>
-
-        <div style={{ borderTop: '1px solid var(--border-subtle)', margin: '8px 0' }} />
 
         <div className="sp-info-row">
           <span className="sp-info-muted">Local Server</span>
@@ -82,7 +49,7 @@ export const SettingsScreen: React.FC = () => {
                   : 'var(--accent-danger)',
             }}
           >
-            {connectionState !== 'bridge_offline' ? 'Online (:49274)' : 'Offline'}
+            {connectionState !== 'bridge_offline' ? '127.0.0.1:49274' : 'Offline'}
           </span>
         </div>
 
@@ -99,32 +66,16 @@ export const SettingsScreen: React.FC = () => {
         </div>
 
         {statusDetails && (
-          <div
-            style={{
-              fontSize: '9.5px',
-              color: 'var(--text-secondary)',
-              background: 'var(--bg-header)',
-              padding: '5px 7px',
-              borderRadius: '3px',
-              border: '1px solid var(--border-subtle)',
-              marginTop: '6px',
-            }}
-          >
-            {statusDetails}
-          </div>
+          <div className="sp-status-details">{statusDetails}</div>
         )}
       </div>
 
-      <div className="sp-card" style={{ marginBottom: '10px' }}>
-        <div className="sp-card-header" style={{ marginBottom: '8px' }}>
-          <span className="sp-card-title">Export & Placement</span>
-        </div>
-
+      <div className="sp-section">
         <div className="sp-field-group">
           <div className="sp-field-label">Export Background</div>
-          <div className="sp-chips-row">
+          <div className="sp-segmented">
             <div
-              className={`sp-chip-btn ${settings.exportAlphaMode === 'alpha' ? 'active' : ''}`}
+              className={`sp-seg-btn ${settings.exportAlphaMode === 'alpha' ? 'active' : ''}`}
               onClick={() => updateSettings({ exportAlphaMode: 'alpha' })}
               role="button"
               tabIndex={0}
@@ -132,7 +83,7 @@ export const SettingsScreen: React.FC = () => {
               Alpha
             </div>
             <div
-              className={`sp-chip-btn ${
+              className={`sp-seg-btn ${
                 settings.exportAlphaMode === 'white_matte' ? 'active' : ''
               }`}
               onClick={() => updateSettings({ exportAlphaMode: 'white_matte' })}
@@ -144,11 +95,11 @@ export const SettingsScreen: React.FC = () => {
           </div>
         </div>
 
-        <div className="sp-field-group">
+        <div className="sp-field-group" style={{ marginTop: '8px' }}>
           <div className="sp-field-label">32-Bit Export</div>
-          <div className="sp-chips-row">
+          <div className="sp-segmented">
             <div
-              className={`sp-chip-btn ${settings.hdrExportMode === 'standard' ? 'active' : ''}`}
+              className={`sp-seg-btn ${settings.hdrExportMode === 'standard' ? 'active' : ''}`}
               onClick={() => updateSettings({ hdrExportMode: 'standard' })}
               role="button"
               tabIndex={0}
@@ -156,7 +107,7 @@ export const SettingsScreen: React.FC = () => {
               Standard
             </div>
             <div
-              className={`sp-chip-btn ${settings.hdrExportMode === 'tonemap' ? 'active' : ''}`}
+              className={`sp-seg-btn ${settings.hdrExportMode === 'tonemap' ? 'active' : ''}`}
               onClick={() => updateSettings({ hdrExportMode: 'tonemap' })}
               role="button"
               tabIndex={0}
@@ -166,7 +117,7 @@ export const SettingsScreen: React.FC = () => {
           </div>
         </div>
 
-        <label className="sp-checkbox-row" style={{ marginTop: '6px' }}>
+        <label className="sp-checkbox-row" style={{ marginTop: '8px' }}>
           <input
             type="checkbox"
             checked={settings.export16BitPng}
@@ -185,9 +136,9 @@ export const SettingsScreen: React.FC = () => {
         </label>
       </div>
 
-      <div className="sp-card" style={{ marginBottom: '10px' }}>
-        <div className="sp-card-header" style={{ marginBottom: '8px' }}>
-          <span className="sp-card-title">
+      <div className="sp-section sp-section-last">
+        <div className="sp-field-header-row">
+          <span className="sp-field-label">
             Aspect Ratios ({enabledRatios.length}/{STANDARD_RATIOS.length})
           </span>
           {enabledRatios.length < STANDARD_RATIOS.length && (

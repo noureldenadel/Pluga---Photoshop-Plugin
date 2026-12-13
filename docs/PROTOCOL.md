@@ -41,7 +41,7 @@ Every message includes `{ id, type, timestamp, sender }` where `sender` is `'pan
 | Message Type | Direction | Purpose |
 | :--- | :--- | :--- |
 | `PANEL_HELLO` / `EXTENSION_HELLO` | Client -> Bridge | Authenticates endpoint and supersedes stale sockets |
-| `PAIRING_SUCCESS` / `PAIRING_OFFER` / `PAIRING_FAILED` | Bridge -> Client | Session token issuance and pairing negotiation |
+| `PAIRING_SUCCESS` | Bridge -> Client | Session token issuance on localhost auto-pairing |
 | `STATUS_UPDATE` | Bridge -> Both | Broadcasts `state`, `extensionConnected`, `panelConnected` |
 | `PING` / `PONG` | Bidirectional | Liveness heartbeat |
 

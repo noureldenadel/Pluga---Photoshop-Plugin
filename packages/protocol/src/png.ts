@@ -236,64 +236,99 @@ export function normalizeToRgba8(
   return out;
 }
 
+function detectPhotoshopHalfRange16(raw: Uint16Array): boolean {
+  for (let i = 0; i < raw.length; i++) {
+    if (raw[i] > 32768) return false;
+  }
+  return true;
+}
+
 function scalePs16(v: number, photoshopHalfRange: boolean): number {
   if (!photoshopHalfRange) return v > 65535 ? 65535 : v;
   const scaled = Math.round((v * 65535) / 32768);
   return scaled > 65535 ? 65535 : scaled;
 }
 
+function scalePs16To8(v: number, photoshopHalfRange: boolean): number {
+  const denom = photoshopHalfRange ? 32768 : 65535;
+  const scaled = Math.round((v * 255) / denom);
+  return scaled > 255 ? 255 : scaled;
+}
+
+function mapPs16Components(
+  raw: Uint16Array,
+  out: Uint16Array | Uint8Array,
+  pixelCount: number,
+  components: number,
+  opaqueAlpha: number,
+  scaleFn: (v: number) => number
+): void {
+  if (components === 4) {
+    for (let i = 0, idx = 0; i < pixelCount; i++, idx += 4) {
+      out[idx] = scaleFn(raw[idx]);
+      out[idx + 1] = scaleFn(raw[idx + 1]);
+      out[idx + 2] = scaleFn(raw[idx + 2]);
+      out[idx + 3] = scaleFn(raw[idx + 3]);
+    }
+  } else if (components === 3) {
+    for (let i = 0, s = 0, d = 0; i < pixelCount; i++, s += 3, d += 4) {
+      out[d] = scaleFn(raw[s]);
+      out[d + 1] = scaleFn(raw[s + 1]);
+      out[d + 2] = scaleFn(raw[s + 2]);
+      out[d + 3] = opaqueAlpha;
+    }
+  } else if (components === 2) {
+    for (let i = 0, s = 0, d = 0; i < pixelCount; i++, s += 2, d += 4) {
+      const g = scaleFn(raw[s]);
+      out[d] = g;
+      out[d + 1] = g;
+      out[d + 2] = g;
+      out[d + 3] = scaleFn(raw[s + 1]);
+    }
+  } else if (components === 1) {
+    for (let i = 0, d = 0; i < pixelCount; i++, d += 4) {
+      const g = scaleFn(raw[i]);
+      out[d] = g;
+      out[d + 1] = g;
+      out[d + 2] = g;
+      out[d + 3] = opaqueAlpha;
+    }
+  }
+}
+
 /**
- * Normalizes a 16-bit Photoshop buffer (1–4 components, default `0..32768` Photoshop range)
- * into a standard full-range `0..65535` RGBA `Uint16Array`.
+ * Normalizes a 16-bit Photoshop buffer (1–4 components, auto-detecting `0..32768`
+ * vs `0..65535` range unless specified) into a standard full-range `0..65535` RGBA `Uint16Array`.
  */
 export function normalizePhotoshop16ToRgba16(
   raw: Uint16Array,
   width: number,
   height: number,
   components: number,
-  photoshopHalfRange = true
+  photoshopHalfRange?: boolean
 ): Uint16Array {
+  const halfRange = photoshopHalfRange ?? detectPhotoshopHalfRange16(raw);
   const pixelCount = width * height;
   const out = new Uint16Array(pixelCount * 4);
+  mapPs16Components(raw, out, pixelCount, components, 65535, (v) => scalePs16(v, halfRange));
+  return out;
+}
 
-  if (components === 4) {
-    for (let i = 0, idx = 0; i < pixelCount; i++, idx += 4) {
-      out[idx] = scalePs16(raw[idx], photoshopHalfRange);
-      out[idx + 1] = scalePs16(raw[idx + 1], photoshopHalfRange);
-      out[idx + 2] = scalePs16(raw[idx + 2], photoshopHalfRange);
-      out[idx + 3] = scalePs16(raw[idx + 3], photoshopHalfRange);
-    }
-    return out;
-  }
-  if (components === 3) {
-    for (let i = 0, s = 0, d = 0; i < pixelCount; i++, s += 3, d += 4) {
-      out[d] = scalePs16(raw[s], photoshopHalfRange);
-      out[d + 1] = scalePs16(raw[s + 1], photoshopHalfRange);
-      out[d + 2] = scalePs16(raw[s + 2], photoshopHalfRange);
-      out[d + 3] = 65535;
-    }
-    return out;
-  }
-  if (components === 2) {
-    for (let i = 0, s = 0, d = 0; i < pixelCount; i++, s += 2, d += 4) {
-      const g = scalePs16(raw[s], photoshopHalfRange);
-      out[d] = g;
-      out[d + 1] = g;
-      out[d + 2] = g;
-      out[d + 3] = scalePs16(raw[s + 1], photoshopHalfRange);
-    }
-    return out;
-  }
-  if (components === 1) {
-    for (let i = 0, d = 0; i < pixelCount; i++, d += 4) {
-      const g = scalePs16(raw[i], photoshopHalfRange);
-      out[d] = g;
-      out[d + 1] = g;
-      out[d + 2] = g;
-      out[d + 3] = 65535;
-    }
-    return out;
-  }
+/**
+ * Downsamples a 16-bit Photoshop buffer (1–4 components, auto-detecting `0..32768`
+ * vs `0..65535` range unless specified) into standard 8-bit `0..255` RGBA.
+ */
+export function normalizePhotoshop16ToRgba8(
+  raw: Uint16Array,
+  width: number,
+  height: number,
+  components: number,
+  photoshopHalfRange?: boolean
+): Uint8Array {
+  const halfRange = photoshopHalfRange ?? detectPhotoshopHalfRange16(raw);
+  const pixelCount = width * height;
+  const out = new Uint8Array(pixelCount * 4);
+  mapPs16Components(raw, out, pixelCount, components, 255, (v) => scalePs16To8(v, halfRange));
   return out;
 }
 

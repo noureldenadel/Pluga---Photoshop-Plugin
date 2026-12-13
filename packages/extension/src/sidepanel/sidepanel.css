@@ -1,51 +1,34 @@
 /* ==========================================================================
-   Pluga Studio - Adobe Spectrum Dark Design System
-   Matches Photoshop UXP Panel Aesthetics:
-   - Slate dark palette (#242424 app canvas, #1e1e1e header/inputs, #282828 panels)
-   - Adobe Clean typography, strict copy economy, zero emojis
-   - 2-4px radius scale, subtle 1px border dividers
-   - Technical tool aesthetics, crisp high-contrast legibility
+   Pluga Studio — Native Adobe Photoshop Dark Side Panel
    ========================================================================== */
 
 :root {
-  --bg-app: #242424;
-  --bg-panel: #282828;
-  --bg-header: #1e1e1e;
-  --bg-subview: #1c1c1c;
-  --bg-input: #1c1c1c;
-  --bg-hover: #2e2e2e;
-  --bg-active: #383838;
+  --ps-bg: #2c2c2c;
+  --ps-chrome: #252525;
+  --ps-well: #212121;
+  --ps-control: #383838;
+  --ps-control-hover: #424242;
+  --ps-divider: #1d1d1d;
+  --ps-border: #434343;
+  --ps-border-hover: #585858;
 
-  /* Borders */
-  --border-subtle: #333333;
-  --border-panel: #383838;
-  --border-field: #3e3e3e;
-  --border-hover: #525252;
-  --border-focus: #1473e6;
+  --text-main: #ececec;
+  --text-secondary: #b8b8b8;
+  --text-muted: #9a9a9a;
 
-  /* Spectrum Typography */
-  --text-main: #e1e1e1;
-  --text-secondary: #999999;
-  --text-dim: #707070;
-  --text-disabled: #4e4e4e;
-
-  /* Adobe Spectrum Accents */
   --accent-cta: #1473e6;
   --accent-cta-hover: #2680eb;
-  --accent-cta-active: #0d5cb6;
-  --accent-cta-disabled: #2d2d2d;
-  --accent-success: #26b36a;
-  --accent-warning: #e68619;
-  --accent-danger: #d7373f;
-  --accent-danger-hover: #e34850;
+  --accent-cta-active: #0d66d0;
+  --accent-success: #2d9d78;
+  --accent-danger: #e34850;
+  --accent-blue-border: #378ef0;
 
-  /* Geometry */
   --radius-xs: 2px;
   --radius-sm: 3px;
   --radius-md: 4px;
 
-  --font-sans: 'Adobe Clean', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-  --font-mono: Consolas, "Courier New", monospace;
+  --font-sans: "Segoe UI", -apple-system, BlinkMacSystemFont, Roboto, sans-serif;
+  --font-mono: Consolas, "SFMono-Regular", Menlo, monospace;
 }
 
 * {
@@ -56,7 +39,7 @@
 
 body {
   font-family: var(--font-sans);
-  background-color: var(--bg-app);
+  background-color: var(--ps-bg);
   color: var(--text-main);
   font-size: 11px;
   line-height: 1.35;
@@ -69,21 +52,18 @@ body {
   display: flex;
   flex-direction: column;
   min-height: 100vh;
-  background-color: var(--bg-app);
+  background-color: var(--ps-bg);
 }
 
-/* ==========================================================================
-   Header Bar
-   ========================================================================== */
-
+/* Header */
 .sp-header {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  height: 36px;
-  padding: 0 12px;
-  background: var(--bg-header);
-  border-bottom: 1px solid var(--border-subtle);
+  height: 34px;
+  padding: 0 10px;
+  background: var(--ps-chrome);
+  border-bottom: 1px solid var(--ps-divider);
   flex-shrink: 0;
 }
 
@@ -94,24 +74,27 @@ body {
 }
 
 .sp-brand-logo {
-  width: 15px;
-  height: 15px;
+  width: 14px;
+  height: 14px;
   flex-shrink: 0;
   display: block;
 }
 
 .sp-title {
-  font-size: 12px;
-  font-weight: 700;
-  letter-spacing: 0.3px;
+  font-size: 11.5px;
+  font-weight: 600;
   color: var(--text-main);
 }
 
 .sp-bridge-status {
-  display: flex;
+  display: inline-flex;
   align-items: center;
-  gap: 6px;
-  font-size: 10px;
+  gap: 5px;
+  padding: 2px 6px;
+  border-radius: var(--radius-xs);
+  background: var(--ps-well);
+  border: 1px solid var(--ps-divider);
+  font-size: 10.5px;
   color: var(--text-secondary);
 }
 
@@ -127,24 +110,17 @@ body {
 }
 
 .sp-status-text {
-  font-size: 10px;
-  letter-spacing: 0.2px;
+  font-size: 10.5px;
 }
 
-/* ==========================================================================
-   Idle View (Technical Empty State)
-   ========================================================================== */
-
+/* Idle View */
 .sp-idle-view {
+  flex: 1;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  padding: 40px 16px;
-  margin: 12px;
-  background: var(--bg-panel);
-  border-radius: var(--radius-md);
-  border: 1px solid var(--border-panel);
+  padding: 24px 16px;
 }
 
 .sp-idle-content {
@@ -152,58 +128,45 @@ body {
   flex-direction: column;
   align-items: center;
   text-align: center;
-  max-width: 240px;
-}
-
-.sp-idle-content h3 {
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--text-main);
-  margin-bottom: 4px;
+  gap: 10px;
 }
 
 .sp-idle-content p {
   font-size: 11px;
   color: var(--text-secondary);
-  margin-bottom: 16px;
-  line-height: 1.4;
 }
 
-/* ==========================================================================
-   Active Session View
-   ========================================================================== */
-
+/* Active Session View (Edge-to-edge hairline sections) */
 .sp-session-view {
   display: flex;
   flex-direction: column;
   flex: 1;
-  padding: 10px;
-  gap: 10px;
 }
 
 .sp-section {
-  background: var(--bg-panel);
-  border-radius: var(--radius-md);
-  border: 1px solid var(--border-panel);
-  padding: 8px 10px;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--ps-divider);
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 8px;
 }
 
 .sp-section-header {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  min-height: 20px;
+  gap: 8px;
 }
 
 .sp-section-title {
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.5px;
-  color: var(--text-secondary);
+  color: var(--text-main);
+}
+
+.sp-section-hint {
+  font-size: 10.5px;
+  color: var(--text-muted);
 }
 
 .sp-title-with-count {
@@ -213,20 +176,14 @@ body {
 }
 
 .sp-count-pill {
-  font-size: 9px;
-  font-weight: 700;
+  font-size: 10.5px;
   font-family: var(--font-mono);
-  background: #383838;
-  color: var(--text-main);
-  padding: 1px 5px;
-  border-radius: var(--radius-xs);
-  border: 1px solid var(--border-field);
+  color: var(--text-secondary);
 }
 
 /* Ingredients Strip */
 .sp-ingredients-strip {
   display: flex;
-  align-items: flex-start;
   gap: 8px;
   overflow-x: auto;
   padding-bottom: 2px;
@@ -235,26 +192,31 @@ body {
 .sp-ingredient-item {
   display: flex;
   flex-direction: column;
-  align-items: center;
-  gap: 3px;
+  width: 92px;
   flex-shrink: 0;
-  width: 58px;
+  gap: 4px;
 }
 
 .sp-ingredient-thumb-box {
-  width: 58px;
-  height: 58px;
-  border-radius: var(--radius-sm);
-  border: 1px solid var(--border-field);
-  background: var(--bg-input);
-  overflow: hidden;
   position: relative;
+  width: 92px;
+  height: 70px;
+  background-color: #262626;
+  background-image:
+    linear-gradient(45deg, #343434 25%, transparent 25%),
+    linear-gradient(-45deg, #343434 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, #343434 75%),
+    linear-gradient(-45deg, transparent 75%, #343434 75%);
+  background-size: 8px 8px;
+  background-position: 0 0, 0 4px, 4px -4px, -4px 0;
+  border: 1px solid var(--ps-border);
+  border-radius: var(--radius-md);
+  overflow: hidden;
   cursor: grab;
-  transition: border-color 0.15s ease;
 }
 
 .sp-ingredient-thumb-box:hover {
-  border-color: var(--border-focus);
+  border-color: var(--ps-border-hover);
 }
 
 .sp-ingredient-thumb-box:active {
@@ -264,92 +226,62 @@ body {
 .sp-ingredient-img {
   width: 100%;
   height: 100%;
-  object-fit: cover;
-  pointer-events: none;
+  object-fit: contain;
+  display: block;
 }
 
 .sp-ingredient-badge {
   position: absolute;
-  top: 2px;
-  left: 2px;
-  font-size: 8px;
-  font-weight: 700;
-  font-family: var(--font-mono);
-  background: rgba(28, 28, 28, 0.9);
+  top: 4px;
+  left: 4px;
+  padding: 1px 4px;
+  background: rgba(26, 26, 26, 0.85);
   color: var(--text-main);
-  padding: 1px 3px;
   border-radius: var(--radius-xs);
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  font-size: 9px;
+  font-family: var(--font-mono);
 }
 
 .sp-ingredient-copy-btn {
   position: absolute;
-  bottom: 2px;
-  right: 2px;
-  background: var(--accent-cta);
-  border: none;
-  color: #ffffff;
-  font-size: 9px;
-  font-weight: 600;
-  padding: 2px 5px;
+  bottom: 4px;
+  right: 4px;
+  height: 20px;
+  padding: 0 6px;
+  background: rgba(28, 28, 28, 0.88);
+  border: 1px solid var(--ps-border);
+  color: var(--text-main);
   border-radius: var(--radius-xs);
+  font-family: var(--font-sans);
+  font-size: 10px;
   cursor: pointer;
-  opacity: 0;
-  transition: opacity 0.15s ease, background 0.15s ease;
-}
-
-.sp-ingredient-thumb-box:hover .sp-ingredient-copy-btn {
-  opacity: 1;
 }
 
 .sp-ingredient-copy-btn:hover {
-  background: var(--accent-cta-hover);
+  background: var(--accent-cta);
+  border-color: var(--accent-cta);
+  color: #f4f4f4;
 }
 
 .sp-ingredient-label {
-  font-size: 9px;
-  color: var(--text-secondary);
-  max-width: 58px;
+  font-size: 10.5px;
+  color: var(--text-main);
+  white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  white-space: nowrap;
-  text-align: center;
 }
 
 .sp-ingredient-ratio-pill {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
+  font-size: 9.5px;
   font-family: var(--font-mono);
-  font-size: 8.5px;
-  font-weight: 600;
-  line-height: 1;
-  padding: 2px 4px;
-  border-radius: var(--radius-xs);
-  background: #1e1e1e;
   color: var(--text-secondary);
-  border: 1px solid var(--border-field);
-  cursor: default;
-  user-select: none;
-  max-width: 56px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  transition: border-color 0.15s ease, color 0.15s ease;
 }
 
-.sp-ingredient-ratio-pill:hover {
-  border-color: var(--border-focus);
-  color: var(--text-main);
-}
-
-/* ==========================================================================
-   Variations Section & Controls
-   ========================================================================== */
-
+/* Variations & Switch */
 .sp-variations-section {
   flex: 1;
   min-height: 180px;
+  border-bottom: none;
 }
 
 .sp-intercept-toggle-wrapper {
@@ -360,12 +292,21 @@ body {
   user-select: none;
 }
 
+.sp-toggle-label {
+  font-size: 10.5px;
+  color: var(--text-muted);
+}
+
+.sp-toggle-label.active {
+  color: var(--text-secondary);
+}
+
 .sp-switch {
   position: relative;
   display: inline-block;
-  width: 26px;
-  height: 14px;
-  margin: 0;
+  width: 28px;
+  height: 15px;
+  flex-shrink: 0;
 }
 
 .sp-switch input {
@@ -378,25 +319,22 @@ body {
 .sp-slider {
   position: absolute;
   cursor: pointer;
-  top: 0;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  background-color: #333333;
-  border: 1px solid #444444;
-  transition: all 0.15s ease;
-  border-radius: 7px;
+  inset: 0;
+  background-color: var(--ps-well);
+  border: 1px solid var(--ps-border);
+  transition: background-color 0.12s ease, border-color 0.12s ease;
+  border-radius: 8px;
 }
 
 .sp-slider:before {
   position: absolute;
   content: "";
-  height: 8px;
-  width: 8px;
+  height: 9px;
+  width: 9px;
   left: 2px;
-  bottom: 2px;
-  background-color: #8a8a8a;
-  transition: all 0.15s ease;
+  top: 2px;
+  background-color: #a8a8a8;
+  transition: transform 0.12s ease, background-color 0.12s ease;
   border-radius: 50%;
 }
 
@@ -406,304 +344,248 @@ body {
 }
 
 .sp-switch input:checked + .sp-slider:before {
-  transform: translateX(12px);
-  background-color: #f2f2f2;
+  transform: translateX(13px);
+  background-color: #f0f0f0;
 }
 
-.sp-toggle-label {
-  font-size: 10px;
-  color: var(--text-dim);
-  transition: color 0.15s ease;
-}
-
-.sp-toggle-label.active {
-  color: var(--text-secondary);
-}
-
-/* Technical Dropzone */
+/* Dropzone */
 .sp-dropzone {
-  border: 1px dashed var(--border-field);
-  border-radius: var(--radius-sm);
-  background: var(--bg-input);
-  padding: 8px 10px;
-  text-align: center;
+  height: 36px;
+  border: 1px dashed var(--ps-border);
+  border-radius: var(--radius-md);
+  background: var(--ps-well);
+  display: flex;
+  align-items: center;
+  justify-content: center;
   cursor: pointer;
-  transition: border-color 0.15s ease, background-color 0.15s ease;
 }
 
-.sp-dropzone:hover {
-  border-color: var(--border-hover);
-  background: #202020;
-}
-
+.sp-dropzone:hover,
 .sp-dropzone.drag-over {
-  border-color: var(--accent-cta);
-  background: rgba(20, 115, 230, 0.08);
+  border-color: var(--accent-blue-border);
+  color: var(--text-main);
 }
 
 .sp-dropzone-inner {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 6px;
-  pointer-events: none;
-}
-
-.sp-dropzone-icon {
-  stroke: var(--text-secondary);
-  flex-shrink: 0;
 }
 
 .sp-dropzone-text {
-  font-size: 10.5px;
+  font-size: 11px;
   color: var(--text-secondary);
 }
 
 .sp-link-btn {
   background: none;
   border: none;
-  color: var(--accent-cta-hover);
-  font-size: 10.5px;
-  font-weight: 500;
-  text-decoration: underline;
+  color: #5aa9fa;
+  font-family: var(--font-sans);
+  font-size: 11px;
   cursor: pointer;
   padding: 0;
-  pointer-events: auto;
 }
 
 .sp-link-btn:hover {
-  color: #fff;
+  text-decoration: underline;
 }
 
-/* Variations Empty State */
+/* Empty State */
 .sp-variations-empty {
+  flex: 1;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
   text-align: center;
-  padding: 20px 8px;
-  gap: 6px;
+  padding: 20px 12px;
+  gap: 8px;
+}
+
+.sp-variations-empty p {
+  font-size: 11px;
   color: var(--text-secondary);
-  flex: 1;
+}
+
+.sp-empty-sub {
+  font-size: 10.5px;
+  color: var(--text-muted);
 }
 
 .sp-spinner-pulse {
   width: 14px;
   height: 14px;
-  border: 1.5px solid var(--accent-cta);
-  border-top-color: transparent;
   border-radius: 50%;
-  animation: spin 0.8s linear infinite;
+  border: 2px solid var(--ps-border);
+  border-top-color: var(--accent-cta);
+  animation: sp-spin 0.9s linear infinite;
 }
 
-@keyframes spin {
-  to { transform: rotate(360deg); }
-}
-
-.sp-variations-empty p {
-  font-size: 10.5px;
-  color: var(--text-secondary);
+@keyframes sp-spin {
+  to {
+    transform: rotate(360deg);
+  }
 }
 
 /* Variations Grid */
 .sp-variations-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(68px, 1fr));
-  gap: 6px;
-  max-height: 220px;
-  overflow-y: auto;
-  padding: 2px 0;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
 }
 
 .sp-variation-item {
   position: relative;
   aspect-ratio: 1;
-  border-radius: var(--radius-sm);
-  border: 1px solid var(--border-field);
-  background: var(--bg-input);
+  background: var(--ps-well);
+  border: 1px solid var(--ps-border);
+  border-radius: var(--radius-md);
   overflow: hidden;
-  transition: border-color 0.15s ease;
-}
-
-.sp-variation-item:hover {
-  border-color: var(--border-focus);
 }
 
 .sp-variation-img {
   width: 100%;
   height: 100%;
   object-fit: cover;
+  display: block;
 }
 
 .sp-variation-badge {
   position: absolute;
-  bottom: 2px;
-  left: 2px;
-  font-size: 8px;
-  font-weight: 700;
+  left: 4px;
+  bottom: 4px;
+  padding: 1px 4px;
+  font-size: 9.5px;
   font-family: var(--font-mono);
-  background: rgba(28, 28, 28, 0.9);
+  background: rgba(26, 26, 26, 0.85);
   color: var(--text-main);
-  padding: 1px 3px;
   border-radius: var(--radius-xs);
-  border: 1px solid rgba(255, 255, 255, 0.1);
 }
 
 .sp-variation-del-btn {
   position: absolute;
-  top: 2px;
-  right: 2px;
-  background: rgba(40, 40, 40, 0.9);
-  border: 1px solid var(--border-field);
-  color: #e1e1e1;
+  top: 4px;
+  right: 4px;
   width: 16px;
   height: 16px;
+  border: none;
   border-radius: var(--radius-xs);
-  cursor: pointer;
-  display: flex;
+  background: rgba(26, 26, 26, 0.85);
+  color: var(--text-main);
+  display: inline-flex;
   align-items: center;
   justify-content: center;
-  opacity: 0;
-  transition: opacity 0.15s ease, background 0.15s ease, border-color 0.15s ease;
-}
-
-.sp-variation-item:hover .sp-variation-del-btn {
-  opacity: 1;
+  cursor: pointer;
 }
 
 .sp-variation-del-btn:hover {
   background: var(--accent-danger);
-  border-color: var(--accent-danger);
-  color: #ffffff;
 }
 
-/* ==========================================================================
-   Upscale Tile Matrix
-   ========================================================================== */
-
+/* Upscale Tiles Grid */
 .sp-tiles-grid {
   display: grid;
   gap: 6px;
-  max-height: 320px;
-  overflow-y: auto;
-  padding: 2px 0;
 }
 
 .sp-tile {
   position: relative;
   aspect-ratio: 1;
-  border-radius: var(--radius-sm);
-  border: 1px solid var(--border-field);
-  background: var(--bg-input);
+  background: var(--ps-well);
+  border: 1px solid var(--ps-border);
+  border-radius: var(--radius-md);
   overflow: hidden;
   cursor: pointer;
-  transition: border-color 0.15s ease;
-}
-
-.sp-tile:hover {
-  border-color: var(--border-hover);
 }
 
 .sp-tile.armed {
-  border-color: var(--border-focus);
-  box-shadow: 0 0 0 1px var(--border-focus);
+  border-color: var(--accent-blue-border);
+  box-shadow: inset 0 0 0 1px var(--accent-blue-border);
+}
+
+.sp-tile.done {
+  border-color: var(--accent-success);
 }
 
 .sp-tile.drag-over {
   border-color: var(--accent-cta);
-  background: rgba(20, 115, 230, 0.12);
+  border-style: dashed;
 }
 
 .sp-tile-img {
   width: 100%;
   height: 100%;
   object-fit: cover;
-  pointer-events: none;
+  display: block;
 }
 
 .sp-tile-badge {
   position: absolute;
-  top: 2px;
-  left: 2px;
-  font-size: 8px;
-  font-weight: 700;
+  left: 4px;
+  top: 4px;
+  padding: 1px 5px;
+  font-size: 9.5px;
   font-family: var(--font-mono);
-  background: rgba(28, 28, 28, 0.9);
+  background: rgba(26, 26, 26, 0.85);
   color: var(--text-main);
-  padding: 1px 3px;
   border-radius: var(--radius-xs);
-  border: 1px solid rgba(255, 255, 255, 0.1);
 }
 
 .sp-tile.done .sp-tile-badge {
-  color: var(--accent-success);
+  background: var(--accent-success);
+  color: #f4f4f4;
 }
 
 .sp-tile-copy-btn,
 .sp-tile-clear-btn {
   position: absolute;
-  bottom: 2px;
-  right: 2px;
-  border: none;
-  color: #ffffff;
-  font-size: 9px;
-  font-weight: 600;
-  padding: 2px 5px;
+  right: 4px;
+  bottom: 4px;
+  height: 20px;
+  padding: 0 6px;
+  background: rgba(28, 28, 28, 0.88);
+  border: 1px solid var(--ps-border);
   border-radius: var(--radius-xs);
+  color: var(--text-main);
+  font-family: var(--font-sans);
+  font-size: 10px;
   cursor: pointer;
-  opacity: 0;
-  transition: opacity 0.15s ease, background 0.15s ease;
 }
 
-.sp-tile-copy-btn {
-  background: var(--accent-cta);
-}
-
-.sp-tile-clear-btn {
-  background: rgba(40, 40, 40, 0.9);
-  border: 1px solid var(--border-field);
-}
-
-.sp-tile:hover .sp-tile-copy-btn,
-.sp-tile:hover .sp-tile-clear-btn {
-  opacity: 1;
-}
-
+.sp-tile-copy-btn:hover,
 .sp-tile-clear-btn:hover {
-  background: var(--accent-danger);
-  border-color: var(--accent-danger);
+  background: var(--accent-cta);
+  border-color: var(--accent-cta);
+  color: #f4f4f4;
 }
 
-/* ==========================================================================
-   Buttons & Footer (Adobe Spectrum Standard)
-   ========================================================================== */
-
+/* Footer */
 .sp-footer {
+  padding: 8px 10px;
+  background: var(--ps-chrome);
+  border-top: 1px solid var(--ps-divider);
   display: flex;
   align-items: center;
-  gap: 8px;
-  margin-top: auto;
-  padding-top: 6px;
+  gap: 6px;
+  flex-shrink: 0;
 }
 
 .sp-btn-primary {
   flex: 1;
   height: 28px;
+  padding: 0 12px;
   background: var(--accent-cta);
-  color: #ffffff;
-  border: none;
-  border-radius: var(--radius-md);
+  color: #f4f4f4;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
   font-family: var(--font-sans);
   font-size: 11px;
   font-weight: 600;
-  letter-spacing: 0.2px;
   cursor: pointer;
-  display: flex;
+  display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 6px;
-  transition: background-color 0.15s ease;
 }
 
 .sp-btn-primary:hover:not(:disabled) {
@@ -715,19 +597,18 @@ body {
 }
 
 .sp-btn-primary:disabled {
-  background: var(--accent-cta-disabled);
-  color: var(--text-disabled);
-  cursor: not-allowed;
-  border: 1px solid var(--border-field);
+  background: var(--ps-control);
+  color: var(--text-muted);
+  cursor: default;
 }
 
 .sp-btn-secondary {
   height: 28px;
-  background: #2d2d2d;
+  padding: 0 10px;
+  background: var(--ps-control);
+  border: 1px solid var(--ps-border);
   color: var(--text-main);
-  border: 1px solid var(--border-field);
-  border-radius: var(--radius-md);
-  padding: 0 12px;
+  border-radius: var(--radius-sm);
   font-family: var(--font-sans);
   font-size: 11px;
   font-weight: 500;
@@ -735,42 +616,9 @@ body {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 5px;
-  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
 }
 
 .sp-btn-secondary:hover {
-  background: #363636;
-  border-color: var(--border-hover);
-}
-
-.sp-btn-secondary:active {
-  background: #252525;
-}
-
-.sp-btn-quiet {
-  background: transparent;
-  border: none;
-  color: var(--text-secondary);
-  height: 20px;
-  padding: 0 6px;
-  border-radius: var(--radius-xs);
-  font-family: var(--font-sans);
-  font-size: 10px;
-  font-weight: 500;
-  cursor: pointer;
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  transition: background-color 0.15s ease, color 0.15s ease;
-}
-
-.sp-btn-quiet:hover {
-  background: var(--bg-hover);
-  color: var(--text-main);
-}
-
-.sp-btn-svg {
-  stroke: currentColor;
-  flex-shrink: 0;
+  background: var(--ps-control-hover);
+  border-color: var(--ps-border-hover);
 }

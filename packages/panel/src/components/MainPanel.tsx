@@ -61,7 +61,7 @@ const ReferencesSection: React.FC<ReferencesSectionProps> = ({
         ) : (
           <Icon name="plus" size={15} />
         )}
-        <span className="sp-ref-add-label">{isExportingRef ? 'Adding...' : 'Add layer'}</span>
+        <span className="sp-ref-add-label">{isExportingRef ? 'Adding...' : 'Layer'}</span>
       </div>
 
       {references.map((rf, idx) => {
@@ -110,7 +110,6 @@ export const MainPanel: React.FC = () => {
   const isPeekingOriginal = useAppStore((s) => s.isPeekingOriginal);
   const togglePeekOriginal = useAppStore((s) => s.togglePeekOriginal);
   const mode = useAppStore((s) => s.mode);
-  const setMode = useAppStore((s) => s.setMode);
   const ratio = useAppStore((s) => s.ratio);
   const setRatio = useAppStore((s) => s.setRatio);
   const source = useAppStore((s) => s.source);
@@ -143,7 +142,7 @@ export const MainPanel: React.FC = () => {
   const clearError = useAppStore((s) => s.clearError);
   const settings = useAppStore((s) => s.settings);
 
-  const [maskAccordionOpen, setMaskAccordionOpen] = useState(false);
+  const [optionsAccordionOpen, setOptionsAccordionOpen] = useState(false);
   const [jobsDrawerOpen, setJobsDrawerOpen] = useState(true);
   const [isExportingRef, setIsExportingRef] = useState(false);
   const [refError, setRefError] = useState<string | null>(null);
@@ -229,6 +228,7 @@ export const MainPanel: React.FC = () => {
   };
 
   const hasResults = Boolean(currentJob && currentJob.results.length > 0);
+  const activeContextLabel = CONTEXT_OPTIONS.find((c) => c.id === context)?.label ?? 'Normal';
 
   const enabledRatioSet = new Set(settings.enabledRatios);
   const ratiosList = INPAINT_RATIOS.filter(
@@ -237,25 +237,6 @@ export const MainPanel: React.FC = () => {
 
   return (
     <div className="panel-main-wrapper">
-      <div className="mode-tabs-bar">
-        <div
-          className={`mode-tab-item ${mode === 'inpaint' ? 'active' : ''}`}
-          onClick={() => setMode('inpaint')}
-          role="button"
-          tabIndex={0}
-        >
-          Inpaint
-        </div>
-        <div
-          className={`mode-tab-item ${mode === 'upscale' ? 'active' : ''}`}
-          onClick={() => setMode('upscale')}
-          role="button"
-          tabIndex={0}
-        >
-          Upscale
-        </div>
-      </div>
-
       <div className="panel-scroll-area">
         <div className="panel-scroll-inner">
           {lastError && (
@@ -285,28 +266,28 @@ export const MainPanel: React.FC = () => {
           )}
 
           {canvasInfo?.bitDepth === 32 && (
-            <div className="sp-toast-banner">
-              <span className="sp-toast-text">
-                32-bit HDR ({settings.hdrExportMode === 'tonemap' ? 'Tone-map' : 'Standard'} SDR export)
+            <div className="sp-hdr-notice">
+              <span>
+                32-bit HDR · {settings.hdrExportMode === 'tonemap' ? 'Tone-map' : 'Standard'} SDR export
               </span>
             </div>
           )}
 
-          {isGenerating && (
-            <div className="sp-toast-banner sp-toast-banner-active">
-              <span className="sp-toast-text sp-toast-text-active">
-                Active in Chrome. Download variations, then click Send to Photoshop.
+          {canvasInfo?.bitDepth === 16 && (
+            <div className="sp-hdr-notice">
+              <span>
+                16-bit · {settings.export16BitPng ? '16-bit PNG export' : '8-bit sRGB export'}
               </span>
             </div>
           )}
 
           <div className="mode-content-block">
             {mode === 'inpaint' && (
-              <div className="sp-field-group">
+              <div className="sp-section">
                 <div className="sp-field-header-row">
                   <div className="sp-field-label">Target</div>
                   <div className="sp-field-meta-text">
-                    {targetBounds.w}x{targetBounds.h}px
+                    {targetBounds.w} × {targetBounds.h} px
                   </div>
                 </div>
                 <select
@@ -318,23 +299,23 @@ export const MainPanel: React.FC = () => {
                   <option value="activeLayer">Active Layer</option>
                   <option value="selectedLayers">Selected Only</option>
                 </select>
+
+                <div className="sp-section-subblock">
+                  <ReferencesSection
+                    references={references}
+                    isExportingRef={isExportingRef}
+                    refError={refError}
+                    onAddActiveLayer={() => void handleAddActiveLayer()}
+                    onRemoveReference={removeReference}
+                  />
+                </div>
               </div>
             )}
 
             {mode === 'upscale' && <UpscaleControls />}
 
             {mode !== 'upscale' && (
-              <ReferencesSection
-                references={references}
-                isExportingRef={isExportingRef}
-                refError={refError}
-                onAddActiveLayer={() => void handleAddActiveLayer()}
-                onRemoveReference={removeReference}
-              />
-            )}
-
-            {mode !== 'upscale' && (
-              <div className="sp-field-group">
+              <div className="sp-section">
                 <div className="sp-field-label">Aspect Ratio</div>
                 <div className="sp-chips-grid">
                   {ratiosList.map((r) => (
@@ -352,45 +333,49 @@ export const MainPanel: React.FC = () => {
             )}
 
             {mode === 'inpaint' && (
-              <>
-                <div className="sp-field-group">
-                  <div className="sp-field-label">Context</div>
-                  <div className="sp-chips-row">
-                    {CONTEXT_OPTIONS.map((c) => (
-                      <div
-                        key={c.id}
-                        className={`sp-chip-btn ${context === c.id ? 'active' : ''}`}
-                        onClick={() => setContext(c.id)}
-                        role="button"
-                      >
-                        {c.label}
-                      </div>
-                    ))}
+              <div className="sp-accordion">
+                <div
+                  className="sp-accordion-header"
+                  onClick={() => setOptionsAccordionOpen(!optionsAccordionOpen)}
+                  role="button"
+                >
+                  <div className="sp-accordion-title">
+                    <Icon
+                      name={optionsAccordionOpen ? 'chevronDown' : 'chevronRight'}
+                      size={11}
+                      style={{ marginRight: '6px' }}
+                    />
+                    <span>Options</span>
                   </div>
+                  <span className="sp-field-meta-text">
+                    {activeContextLabel} · {maskFeather} px
+                  </span>
                 </div>
 
-                <div className="sp-accordion">
-                  <div
-                    className="sp-accordion-header"
-                    onClick={() => setMaskAccordionOpen(!maskAccordionOpen)}
-                    role="button"
-                  >
-                    <div className="sp-accordion-title">
-                      <Icon
-                        name={maskAccordionOpen ? 'chevronDown' : 'chevronRight'}
-                        size={11}
-                        style={{ marginRight: '6px' }}
-                      />
-                      <span>Mask Feather ({maskFeather}px)</span>
+                {optionsAccordionOpen && (
+                  <div className="sp-accordion-body">
+                    <div className="sp-field-group">
+                      <div className="sp-field-label">Context</div>
+                      <div className="sp-segmented">
+                        {CONTEXT_OPTIONS.map((c) => (
+                          <div
+                            key={c.id}
+                            className={`sp-seg-btn ${context === c.id ? 'active' : ''}`}
+                            onClick={() => setContext(c.id)}
+                            role="button"
+                          >
+                            {c.label}
+                          </div>
+                        ))}
+                      </div>
                     </div>
-                  </div>
 
-                  {maskAccordionOpen && (
-                    <div className="sp-accordion-body">
+                    <div className="sp-section-subblock">
+                      <div className="sp-field-label">Mask</div>
                       <div className="sp-slider-row">
                         <div className="sp-slider-header">
                           <span className="sp-slider-label">Feather</span>
-                          <span className="sp-slider-value">{maskFeather}px</span>
+                          <span className="sp-slider-value">{maskFeather} px</span>
                         </div>
                         <input
                           type="range"
@@ -405,7 +390,7 @@ export const MainPanel: React.FC = () => {
                       <div className="sp-slider-row" style={{ marginTop: '6px' }}>
                         <div className="sp-slider-header">
                           <span className="sp-slider-label">Expand</span>
-                          <span className="sp-slider-value">{maskExpand}px</span>
+                          <span className="sp-slider-value">{maskExpand} px</span>
                         </div>
                         <input
                           type="range"
@@ -417,55 +402,43 @@ export const MainPanel: React.FC = () => {
                         />
                       </div>
                     </div>
-                  )}
-                </div>
-              </>
+                  </div>
+                )}
+              </div>
             )}
           </div>
         </div>
       </div>
 
-      <div className="sp-jobs-drawer">
-        <div
-          className="sp-drawer-header"
-          onClick={() => setJobsDrawerOpen(!jobsDrawerOpen)}
-          role="button"
-        >
-          <div className="sp-drawer-header-left">
-            {isGenerating ? (
-              <>
-                <span className="sp-status-dot sp-dot-generating" />
-                <span className="sp-drawer-header-title">Processing</span>
-              </>
-            ) : currentJob && currentJob.results.length > 0 ? (
-              <>
-                <span className="sp-status-dot sp-dot-ready" />
-                <span className="sp-drawer-header-title">
-                  {currentJob.results.length} Ready
-                </span>
-              </>
-            ) : (
-              <>
-                <span className="sp-status-dot sp-dot-idle" />
-                <span className="sp-drawer-header-title">Results</span>
-              </>
-            )}
+      {(isGenerating || hasResults) && (
+        <div className="sp-jobs-drawer">
+          <div
+            className="sp-drawer-header"
+            onClick={() => setJobsDrawerOpen(!jobsDrawerOpen)}
+            role="button"
+          >
+            <div className="sp-drawer-header-left">
+              {isGenerating ? (
+                <>
+                  <span className="sp-status-dot sp-dot-generating" />
+                  <span className="sp-drawer-header-title">Processing</span>
+                </>
+              ) : (
+                <>
+                  <span className="sp-status-dot sp-dot-ready" />
+                  <span className="sp-drawer-header-title">
+                    {currentJob?.results.length ?? 0} Ready
+                  </span>
+                </>
+              )}
+            </div>
+            <div className="sp-drawer-header-right">
+              <Icon name={jobsDrawerOpen ? 'chevronDown' : 'chevronUp'} size={12} />
+            </div>
           </div>
-          <div className="sp-drawer-header-right">
-            <Icon name={jobsDrawerOpen ? 'chevronDown' : 'chevronUp'} size={12} />
-          </div>
-        </div>
 
         {jobsDrawerOpen && (
           <div className="sp-drawer-body">
-            {canvasInfo?.bitDepth === 32 && (
-            <div className="sp-toast-banner">
-              <span className="sp-toast-text">
-                32-bit HDR ({settings.hdrExportMode === 'tonemap' ? 'Tone-map' : 'Standard'} SDR export)
-              </span>
-            </div>
-          )}
-
           {isGenerating && (
               <div className="sp-drawer-running-view">
                 <div className="sp-progress-meta-row">
@@ -509,8 +482,7 @@ export const MainPanel: React.FC = () => {
                     role="button"
                     title="Hold to view original (O)"
                   >
-                    <Icon name="eye" size={11} style={{ marginRight: '4px' }} />
-                    <span>{isPeekingOriginal ? 'Original' : 'Compare'}</span>
+                    <span>{isPeekingOriginal ? 'Original' : 'Compare (O)'}</span>
                   </div>
 
                   <div className="sp-results-selection-actions">
@@ -590,23 +562,19 @@ export const MainPanel: React.FC = () => {
                     }}
                     role="button"
                   >
-                    <Icon name="check" size={11} style={{ marginRight: '4px' }} />
                     <span>Accept ({selectedVariantIndices.length})</span>
                   </div>
                   <div className="sp-btn-discard" onClick={discardGeneration} role="button">
-                    <Icon name="xRed" size={11} style={{ marginRight: '4px' }} />
                     <span>Discard</span>
                   </div>
                 </div>
               </div>
             )}
 
-            {!isGenerating && (!currentJob || currentJob.results.length === 0) && (
-              <div className="sp-drawer-empty-view">No results yet.</div>
-            )}
           </div>
         )}
-      </div>
+        </div>
+      )}
 
       {!hasResults && (
         <footer className="panel-footer-bar">
@@ -618,15 +586,13 @@ export const MainPanel: React.FC = () => {
             role="button"
           >
             <div className="sp-btn-generate-content">
-              {isGenerating ? (
+              {isGenerating && (
                 <Icon
                   name="loaderWhite"
                   size={12}
                   className="sp-spin"
                   style={{ marginRight: '6px' }}
                 />
-              ) : (
-                <Icon name="zapWhite" size={12} style={{ marginRight: '6px' }} />
               )}
               <span className="sp-btn-generate-label">{getGenerateButtonLabel()}</span>
             </div>

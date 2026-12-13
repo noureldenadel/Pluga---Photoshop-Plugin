@@ -8,9 +8,12 @@ import {
   encodeRgba16ToPngBase64,
   normalizeToRgba8,
   normalizePhotoshop16ToRgba16,
+  normalizePhotoshop16ToRgba8,
   convertFloat32ToRgba8,
   convertFloat32ToRgba16,
   detectImageExtension,
+  isPlugaMessage,
+  SUPPORTED_IMAGE_EXTENSIONS,
   base64ToBytes,
   bytesToBase64,
   chunkPayload,
@@ -204,6 +207,23 @@ describe('Pluga Protocol Tests', () => {
     const rgba16 = normalizePhotoshop16ToRgba16(ps16Rgb, 1, 1, 3, true);
     expect(Array.from(rgba16)).toEqual([0, 32768, 65535, 65535]);
 
+    // Auto-detects full-range 0..65535 vs Photoshop half-range 0..32768
+    const fullRange16 = new Uint16Array([0, 32768, 65535, 65535]);
+    expect(Array.from(normalizePhotoshop16ToRgba16(fullRange16, 1, 1, 4))).toEqual([
+      0, 32768, 65535, 65535,
+    ]);
+    expect(Array.from(normalizePhotoshop16ToRgba8(ps16Rgb, 1, 1, 3))).toEqual([0, 128, 255, 255]);
+    expect(Array.from(normalizePhotoshop16ToRgba8(fullRange16, 1, 1, 4))).toEqual([
+      0, 128, 255, 255,
+    ]);
+    // 1-channel and 2-channel 16-bit buffers
+    expect(Array.from(normalizePhotoshop16ToRgba8(new Uint16Array([16384]), 1, 1, 1, true))).toEqual([
+      128, 128, 128, 255,
+    ]);
+    expect(
+      Array.from(normalizePhotoshop16ToRgba8(new Uint16Array([32768, 16384]), 1, 1, 2, true))
+    ).toEqual([255, 255, 255, 128]);
+
     // 32-bit linear: 0.18 mid-gray, 1.0 SDR white, 4.0 HDR super-white
     const f32 = new Float32Array([0.18, 0.18, 0.18, 1.0, 1.0, 1.0, 1.0, 1.0, 4.0, 3.0, 2.0, 0.5]);
     const std8 = convertFloat32ToRgba8(f32, 3, 1, 4, 'standard');
@@ -244,5 +264,14 @@ describe('Pluga Protocol Tests', () => {
         new Uint8Array([0x52, 0x49, 0x46, 0x46, 0x00, 0x00, 0x00, 0x00, 0x57, 0x45, 0x42, 0x50])
       )
     ).toBe('webp');
+  });
+
+  it('validates PlugaMessage payloads and exports supported image extensions', () => {
+    expect(isPlugaMessage({ type: 'PING', id: '1', timestamp: 1, sender: 'panel' })).toBe(true);
+    expect(isPlugaMessage({ type: 'PAIRING_OFFER' })).toBe(false);
+    expect(isPlugaMessage(null)).toBe(false);
+    expect(isPlugaMessage('PING')).toBe(false);
+    expect(SUPPORTED_IMAGE_EXTENSIONS).toContain('.exr');
+    expect(SUPPORTED_IMAGE_EXTENSIONS).toContain('.tif');
   });
 });

@@ -13,6 +13,21 @@ export const BRIDGE_KEEPALIVE_MS = 15000;
 export const BRIDGE_MAX_PAYLOAD_BYTES = 200 * 1024 * 1024;
 export const MIN_IMAGE_BASE64_LENGTH = 50;
 
+export const SUPPORTED_IMAGE_EXTENSIONS = [
+  '.png',
+  '.jpg',
+  '.jpeg',
+  '.webp',
+  '.gif',
+  '.bmp',
+  '.tiff',
+  '.tif',
+  '.avif',
+  '.jfif',
+  '.exr',
+  '.hdr',
+] as const;
+
 export const STORAGE_KEYS = {
   SETTINGS: 'pluga_settings',
   SESSION_TOKEN: 'pluga_session_token',

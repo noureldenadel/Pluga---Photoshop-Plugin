@@ -53,11 +53,11 @@ export const UpscaleControls: React.FC = () => {
 
   return (
     <>
-      <div className="sp-field-group">
+      <div className="sp-section">
         <div className="sp-field-header-row">
           <div className="sp-field-label">Source</div>
           <div className="sp-field-meta-text">
-            {dims ? `${dims.width}×${dims.height}px` : 'No document'}
+            {dims ? `${dims.width} × ${dims.height} px` : 'No document'}
           </div>
         </div>
         <select
@@ -71,7 +71,7 @@ export const UpscaleControls: React.FC = () => {
         </select>
       </div>
 
-      <div className="sp-field-group">
+      <div className="sp-section">
         <div className="sp-field-header-row">
           <div className="sp-field-label">Grid</div>
           <div className="sp-field-meta-text">
@@ -80,16 +80,16 @@ export const UpscaleControls: React.FC = () => {
               : ''}
           </div>
         </div>
-        <div className="sp-chips-row">
+        <div className="sp-segmented">
           <div
-            className={`sp-chip-btn ${upscale.gridMode === 'auto' ? 'active' : ''}`}
+            className={`sp-seg-btn ${upscale.gridMode === 'auto' ? 'active' : ''}`}
             onClick={() => setUpscale({ gridMode: 'auto' })}
             role="button"
           >
             Auto 1K
           </div>
           <div
-            className={`sp-chip-btn ${upscale.gridMode === 'custom' ? 'active' : ''}`}
+            className={`sp-seg-btn ${upscale.gridMode === 'custom' ? 'active' : ''}`}
             onClick={() => setUpscale({ gridMode: 'custom' })}
             role="button"
           >
@@ -105,18 +105,18 @@ export const UpscaleControls: React.FC = () => {
         )}
       </div>
 
-      <div className="sp-field-group">
+      <div className="sp-section">
         <div className="sp-field-label">Output</div>
-        <div className="sp-chips-row">
+        <div className="sp-segmented">
           <div
-            className={`sp-chip-btn ${upscale.output === 'new' ? 'active' : ''}`}
+            className={`sp-seg-btn ${upscale.output === 'new' ? 'active' : ''}`}
             onClick={() => setUpscale({ output: 'new' })}
             role="button"
           >
             New doc
           </div>
           <div
-            className={`sp-chip-btn ${upscale.output === 'current' ? 'active' : ''}`}
+            className={`sp-seg-btn ${upscale.output === 'current' ? 'active' : ''}`}
             onClick={() => setUpscale({ output: 'current' })}
             role="button"
           >
@@ -137,17 +137,18 @@ export const UpscaleControls: React.FC = () => {
               size={11}
               style={{ marginRight: '6px' }}
             />
-            <span>Seam Blend ({upscale.feather}px)</span>
+            <span>Seam Blend</span>
           </div>
+          <span className="sp-field-meta-text">{upscale.feather} px</span>
         </div>
         {seamOpen && (
           <div className="sp-accordion-body">
             <div className="sp-field-label">Overlap</div>
-            <div className="sp-chips-row" style={{ marginBottom: '8px' }}>
+            <div className="sp-segmented" style={{ marginBottom: '8px' }}>
               {OVERLAP_OPTIONS.map((o) => (
                 <div
                   key={o.id}
-                  className={`sp-chip-btn ${upscale.overlap === o.id ? 'active' : ''}`}
+                  className={`sp-seg-btn ${upscale.overlap === o.id ? 'active' : ''}`}
                   onClick={() => setUpscale({ overlap: o.id })}
                   role="button"
                 >
@@ -158,7 +159,7 @@ export const UpscaleControls: React.FC = () => {
             <div className="sp-slider-row">
               <div className="sp-slider-header">
                 <span className="sp-slider-label">Feather</span>
-                <span className="sp-slider-value">{upscale.feather}px</span>
+                <span className="sp-slider-value">{upscale.feather} px</span>
               </div>
               <input
                 type="range"

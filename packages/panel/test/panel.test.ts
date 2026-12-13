@@ -4,6 +4,8 @@ import { useAppStore } from '../src/store/app.store.js';
 import { ExtensionBridgeProvider } from '../src/services/providers/bridge.provider.js';
 import { PhotoshopService, parseBitDepth } from '../src/services/photoshop.service.js';
 
+const initialRatioOnBoot = useAppStore.getState().ratio;
+
 describe('Pluga Panel Store & Bridge Provider', () => {
   beforeEach(() => {
     useAppStore.setState({
@@ -21,6 +23,8 @@ describe('Pluga Panel Store & Bridge Provider', () => {
   });
 
   it('initializes with streamlined Manual Mode defaults', () => {
+    expect(initialRatioOnBoot).toBe('auto');
+    expect(DEFAULT_SETTINGS.ratioDefault).toBe('auto');
     const state = useAppStore.getState();
     expect(state.ratio).toBe('1:1');
     expect(state.source).toBe('visible');
@@ -28,6 +32,29 @@ describe('Pluga Panel Store & Bridge Provider', () => {
     expect(state.settings.insertAsSmartObject).toBe(true);
     expect(state.settings.hdrExportMode).toBe('standard');
     expect(state.settings.export16BitPng).toBe(false);
+  });
+
+  it('debounces mask feather Photoshop updates and syncs visible layer on toggleVariantSelection', async () => {
+    vi.useFakeTimers();
+    const featherSpy = vi.spyOn(PhotoshopService, 'setMaskFeather').mockResolvedValue(undefined);
+    const selectSpy = vi.spyOn(PhotoshopService, 'selectVariantLayer').mockResolvedValue(undefined);
+
+    useAppStore.setState({ activeLayerIds: [10, 11] });
+    void useAppStore.getState().setMaskFeather(5);
+    void useAppStore.getState().setMaskFeather(18);
+    expect(useAppStore.getState().maskFeather).toBe(18);
+    expect(featherSpy).not.toHaveBeenCalled();
+
+    await vi.advanceTimersByTimeAsync(120);
+    expect(featherSpy).toHaveBeenCalledTimes(1);
+    expect(featherSpy).toHaveBeenCalledWith([10, 11], 18);
+
+    useAppStore.getState().toggleVariantSelection(1);
+    expect(selectSpy).toHaveBeenCalledWith([10, 11], 1);
+
+    featherSpy.mockRestore();
+    selectSpy.mockRestore();
+    vi.useRealTimers();
   });
 
   it('parses Photoshop document bit depth values and updates HDR/16-bit settings', () => {
@@ -38,6 +65,9 @@ describe('Pluga Panel Store & Bridge Provider', () => {
     expect(parseBitDepth('SIXTEEN')).toBe(16);
     expect(parseBitDepth('bitDepth32')).toBe(32);
     expect(parseBitDepth('THIRTYTWO')).toBe(32);
+    expect(parseBitDepth({ _enum: 'depth', _value: 'bitDepth16' })).toBe(16);
+    expect(parseBitDepth({ _value: 'bitDepth32' })).toBe(32);
+    expect(parseBitDepth({ value: 16 })).toBe(16);
     expect(parseBitDepth(undefined)).toBe(8);
 
     useAppStore.getState().updateSettings({ hdrExportMode: 'tonemap', export16BitPng: true });

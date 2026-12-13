@@ -153,10 +153,7 @@ export interface Job {
 export type MessageType =
   | 'PANEL_HELLO'
   | 'EXTENSION_HELLO'
-  | 'PAIRING_OFFER'
-  | 'PAIRING_REQUEST'
   | 'PAIRING_SUCCESS'
-  | 'PAIRING_FAILED'
   | 'STATUS_UPDATE'
   | 'PING'
   | 'PONG'
@@ -186,25 +183,9 @@ export interface ExtensionHelloMessage extends BaseMessage {
   extensionId?: string;
 }
 
-export interface PairingOfferMessage extends BaseMessage {
-  type: 'PAIRING_OFFER';
-  pairingCode: string;
-  expiresInSeconds: number;
-}
-
-export interface PairingRequestMessage extends BaseMessage {
-  type: 'PAIRING_REQUEST';
-  pairingCode: string;
-}
-
 export interface PairingSuccessMessage extends BaseMessage {
   type: 'PAIRING_SUCCESS';
   sessionToken: string;
-}
-
-export interface PairingFailedMessage extends BaseMessage {
-  type: 'PAIRING_FAILED';
-  reason: string;
 }
 
 export interface StatusUpdateMessage extends BaseMessage {
@@ -284,10 +265,7 @@ export interface JobErrorMessage extends BaseMessage {
 export type PlugaMessage =
   | PanelHelloMessage
   | ExtensionHelloMessage
-  | PairingOfferMessage
-  | PairingRequestMessage
   | PairingSuccessMessage
-  | PairingFailedMessage
   | StatusUpdateMessage
   | PingMessage
   | PongMessage
@@ -297,3 +275,27 @@ export type PlugaMessage =
   | JobResultMessage
   | JobCancelMessage
   | JobErrorMessage;
+
+const VALID_MESSAGE_TYPES = new Set<string>([
+  'PANEL_HELLO',
+  'EXTENSION_HELLO',
+  'PAIRING_SUCCESS',
+  'STATUS_UPDATE',
+  'PING',
+  'PONG',
+  'JOB_SUBMIT',
+  'JOB_CHUNK',
+  'JOB_PROGRESS',
+  'JOB_RESULT',
+  'JOB_CANCEL',
+  'JOB_ERROR',
+]);
+
+export function isPlugaMessage(value: unknown): value is PlugaMessage {
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    typeof (value as Record<string, unknown>).type === 'string' &&
+    VALID_MESSAGE_TYPES.has((value as Record<string, unknown>).type as string)
+  );
+}
