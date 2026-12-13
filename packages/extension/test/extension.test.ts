@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { getAspectRatioString } from '../src/sidepanel/sidepanel.js';
-import { isImageDownload } from '../src/background.js';
+import { getSidePanelScopePlan, isImageDownload } from '../src/background.js';
 
 describe('Pluga Extension Tests', () => {
   it('correctly formats aspect ratios for ingredients in sidepanel', () => {
@@ -24,7 +24,37 @@ describe('Pluga Extension Tests', () => {
       })
     ).toBe(true);
     expect(isImageDownload({ filename: 'blob_file', url: 'blob:https://site/123', mime: 'image/png' })).toBe(true);
+    expect(isImageDownload({ filename: 'render_32bit.exr', url: '', mime: '' })).toBe(true);
+    expect(isImageDownload({ filename: 'env_map.hdr', url: '', mime: '' })).toBe(true);
     expect(isImageDownload({ filename: 'document.pdf', url: 'https://site/document.pdf', mime: 'application/pdf' })).toBe(false);
     expect(isImageDownload({ filename: 'script.js', url: 'https://site/script.js', mime: 'text/javascript' })).toBe(false);
+  });
+
+  it('scopes side panel opening to selected tab without closing other opened tabs unless allPages is enabled', () => {
+    expect(getSidePanelScopePlan(false, { id: 12, windowId: 1 })).toEqual({
+      mode: 'tab',
+      openOptions: { tabId: 12 },
+      enableTabId: 12,
+    });
+
+    expect(getSidePanelScopePlan(false, { id: 24, windowId: 1 })).toEqual({
+      mode: 'tab',
+      openOptions: { tabId: 24 },
+      enableTabId: 24,
+    });
+
+    expect(getSidePanelScopePlan(false, { windowId: 1 })).toEqual({
+      mode: 'none',
+    });
+
+    expect(getSidePanelScopePlan(true, { id: 24, windowId: 3 })).toEqual({
+      mode: 'global',
+      openOptions: { windowId: 3 },
+    });
+
+    expect(getSidePanelScopePlan(true, { id: 24 })).toEqual({
+      mode: 'global',
+      openOptions: { tabId: 24 },
+    });
   });
 });

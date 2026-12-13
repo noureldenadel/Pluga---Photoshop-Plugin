@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { DEFAULT_SETTINGS, STANDARD_RATIOS, STORAGE_KEYS } from '@pluga/protocol';
 import { useAppStore } from '../src/store/app.store.js';
 import { ExtensionBridgeProvider } from '../src/services/providers/bridge.provider.js';
-import { PhotoshopService } from '../src/services/photoshop.service.js';
+import { PhotoshopService, parseBitDepth } from '../src/services/photoshop.service.js';
 
 describe('Pluga Panel Store & Bridge Provider', () => {
   beforeEach(() => {
@@ -26,6 +26,23 @@ describe('Pluga Panel Store & Bridge Provider', () => {
     expect(state.source).toBe('visible');
     expect(state.context).toBe('none');
     expect(state.settings.insertAsSmartObject).toBe(true);
+    expect(state.settings.hdrExportMode).toBe('standard');
+    expect(state.settings.export16BitPng).toBe(false);
+  });
+
+  it('parses Photoshop document bit depth values and updates HDR/16-bit settings', () => {
+    expect(parseBitDepth(8)).toBe(8);
+    expect(parseBitDepth(16)).toBe(16);
+    expect(parseBitDepth(32)).toBe(32);
+    expect(parseBitDepth('bitDepth16')).toBe(16);
+    expect(parseBitDepth('SIXTEEN')).toBe(16);
+    expect(parseBitDepth('bitDepth32')).toBe(32);
+    expect(parseBitDepth('THIRTYTWO')).toBe(32);
+    expect(parseBitDepth(undefined)).toBe(8);
+
+    useAppStore.getState().updateSettings({ hdrExportMode: 'tonemap', export16BitPng: true });
+    expect(useAppStore.getState().settings.hdrExportMode).toBe('tonemap');
+    expect(useAppStore.getState().settings.export16BitPng).toBe(true);
   });
 
   it('switches between inpaint and upscale mode', () => {

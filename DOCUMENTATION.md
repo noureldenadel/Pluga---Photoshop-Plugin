@@ -96,7 +96,7 @@ Switch to the **Upscale** tab to upscale full high-resolution canvases piece by 
    - **Auto 1K**: Slices your canvas into fixed `1120×1120px` blocks stepping with overlap. If an edge block would be smaller than `1120px`, Pluga shifts it inward so it borrows neighbouring pixels and stays a full `1120×1120px`. Canvases smaller than `1120px` export as 1 tile.
    - **Custom**: Set **Cols × Rows** (`1` to `6` each) with interior edge overlap.
 3. **Output**:
-   - **New doc**: Automatically detects the upscale multiplier (`returned width / tile width`), creates a larger document at that scale, and places tiles `1:1`.
+   - **New doc**: Automatically detects the upscale multiplier (`returned width / tile width`), creates a larger document matching the source document's bit depth (`8`/`16`/`32-bit`) and resolution, and places tiles `1:1`.
    - **Current canvas**: Places returned tiles aligned inside the active document bounds (as Smart Objects when enabled in Settings).
 4. **Seam Blend**:
    - **Overlap**: `Tight` (`10%`), `Normal` (`15%`), or `Wide` (`25%`).
@@ -118,6 +118,7 @@ Switch to the **Upscale** tab to upscale full high-resolution canvases piece by 
 ### Toolbar Popup
 - Displays live connection status to the Local Bridge (`127.0.0.1:49274`).
 - Click **Reconnect** to re-establish WebSocket pairing and run a `/health` probe.
+- Toggle **Panel on all pages** (`OFF` by default) to choose whether the Side Panel opens only on the tab(s) where you explicitly open it (staying hidden on other tabs) or runs across all tabs in the window.
 - Click **Open panel** (`Alt+Shift+S`) or **New session** to start capturing images without first triggering a job from Photoshop.
 
 ---
@@ -127,8 +128,10 @@ Switch to the **Upscale** tab to upscale full high-resolution canvases piece by 
 Click the gear icon in Photoshop's header to configure persistent settings (`localStorage`):
 - **Bridge**: Displays connection status (`Connected`, `Waiting Chrome`, or `Offline`) and **Reconnect** action.
 - **Export Background**: Choose **Alpha** (transparent PNG) or **White matte** (flatten transparency over white before sending to studios that handle alpha poorly).
+- **32-Bit Export**: Choose **Standard** (`0.0–1.0` linear → sRGB clamp, matching Photoshop's 0-exposure shadows/midtones for seamless blending on return) or **Tone-map** (hue-preserving highlight roll-off above `0.8` linear so bright HDR detail stays visible to the AI).
+- **Export 16-bit PNG**: Opt-in toggle (`OFF` by default) to export true 16-bit sRGB PNGs from 16-bit and 32-bit Photoshop documents for local studios (such as ComfyUI) that preserve 16-bit precision.
 - **Insert as Smart Objects**: Toggle whether placed Photoshop layers remain non-destructive Smart Objects or rasterized pixel layers.
-- **Aspect Ratios (`N/10`)**: Toggle any subset of **`1:1`**, **`16:9`**, **`4:3`**, **`3:4`**, **`9:16`**, **`21:9`**, **`3:2`**, **`2:3`**, **`4:5`**, **`5:4`** (minimum 1 active; click **All** to re-enable all 10). Only active ratios appear in the **Inpaint** tab and participate in `Auto` selection—ideal for AI generators that only support specific ratios.
+- **Aspect Ratios (`N/14`)**: Toggle any subset of **`1:1`**, **`16:9`**, **`4:3`**, **`3:4`**, **`9:16`**, **`21:9`**, **`3:2`**, **`2:3`**, **`4:5`**, **`5:4`**, **`4:1`**, **`1:4`**, **`8:1`**, **`1:8`** (minimum 1 active; click **All** to re-enable all 14). Only active ratios appear in the **Inpaint** tab and participate in `Auto` selection—ideal for AI generators that only support specific ratios.
 
 ---
 

@@ -27,8 +27,12 @@ let inputReassembler: ChunkReassembler | null = null;
 const referenceReassemblers = new Map<number, ChunkReassembler>();
 let expectedReferenceCount = 0;
 
+export const SIDEPANEL_PATH = 'sidepanel/sidepanel.html';
+
 let activeManualSession: ManualSession | null = null;
 let autoInterceptEnabled = true;
+let sidePanelAllPages = false;
+const openedSidePanelTabIds = new Set<number>();
 let storageInitialized = false;
 let storageReady: Promise<void> = Promise.resolve();
 const interceptedDownloadIds = new Set<number>();
@@ -45,6 +49,8 @@ const IMAGE_EXTENSIONS = [
   '.tif',
   '.avif',
   '.jfif',
+  '.exr',
+  '.hdr',
 ];
 
 export function isImageDownload(
@@ -70,11 +76,113 @@ function updateExtensionBadge(session: ManualSession | null): void {
   chrome.action.setBadgeBackgroundColor({ color: '#10b981' }).catch(() => {});
 }
 
-function openSidePanelForWindow(windowId?: number): void {
-  if (!windowId || typeof chrome === 'undefined' || !chrome.sidePanel?.open) return;
-  chrome.sidePanel.open({ windowId }).catch((err: unknown) => {
+export interface SidePanelScopePlan {
+  mode: 'global' | 'tab' | 'none';
+  openOptions?: chrome.sidePanel.OpenOptions;
+  enableTabId?: number;
+}
+
+export function getSidePanelScopePlan(
+  allPages: boolean,
+  tab?: { id?: number; windowId?: number }
+): SidePanelScopePlan {
+  if (allPages) {
+    if (typeof tab?.windowId === 'number') {
+      return { mode: 'global', openOptions: { windowId: tab.windowId } };
+    }
+    if (typeof tab?.id === 'number') {
+      return { mode: 'global', openOptions: { tabId: tab.id } };
+    }
+    return { mode: 'none' };
+  }
+
+  if (typeof tab?.id !== 'number') {
+    return { mode: 'none' };
+  }
+
+  return {
+    mode: 'tab',
+    openOptions: { tabId: tab.id },
+    enableTabId: tab.id,
+  };
+}
+
+function persistOpenedSidePanelTabs(): Promise<void> {
+  if (typeof chrome === 'undefined' || !chrome.storage?.local) return Promise.resolve();
+  const tabIds = Array.from(openedSidePanelTabIds);
+  if (tabIds.length === 0) {
+    return chrome.storage.local.remove(STORAGE_KEYS.SIDE_PANEL_TAB_IDS).catch(() => {});
+  }
+  return chrome.storage.local.set({ [STORAGE_KEYS.SIDE_PANEL_TAB_IDS]: tabIds }).catch(() => {});
+}
+
+function openSidePanelForTab(tab?: { id?: number; windowId?: number }): void {
+  if (typeof chrome === 'undefined' || !chrome.sidePanel?.open) return;
+
+  const plan = getSidePanelScopePlan(sidePanelAllPages, tab);
+  if (plan.mode === 'none' || !plan.openOptions) return;
+
+  if (plan.mode === 'tab' && typeof plan.enableTabId === 'number') {
+    openedSidePanelTabIds.add(plan.enableTabId);
+    void persistOpenedSidePanelTabs();
+    chrome.sidePanel
+      .setOptions?.({ tabId: plan.enableTabId, path: SIDEPANEL_PATH, enabled: true })
+      .catch(() => {});
+  } else if (plan.mode === 'global') {
+    chrome.sidePanel.setOptions?.({ path: SIDEPANEL_PATH, enabled: true }).catch(() => {});
+    if (typeof tab?.id === 'number') {
+      chrome.sidePanel.setOptions?.({ tabId: tab.id, enabled: true }).catch(() => {});
+    }
+  }
+
+  chrome.sidePanel.open(plan.openOptions).catch((err: unknown) => {
     console.warn('[Pluga BG] sidePanel.open notice:', err);
   });
+}
+
+async function applySidePanelScope(allPages: boolean, preferredTabId?: number | null): Promise<void> {
+  sidePanelAllPages = allPages;
+  if (typeof chrome === 'undefined' || !chrome.sidePanel?.setOptions) return;
+
+  if (allPages) {
+    openedSidePanelTabIds.clear();
+    await persistOpenedSidePanelTabs();
+    await chrome.sidePanel.setOptions({ path: SIDEPANEL_PATH, enabled: true }).catch(() => {});
+    const tabs = await chrome.tabs?.query({}).catch(() => []);
+    for (const tab of tabs) {
+      if (typeof tab.id === 'number') {
+        await chrome.sidePanel.setOptions({ tabId: tab.id, enabled: true }).catch(() => {});
+      }
+    }
+    return;
+  }
+
+  if (typeof preferredTabId === 'number') {
+    openedSidePanelTabIds.add(preferredTabId);
+  }
+
+  const tabs = await chrome.tabs?.query({}).catch(() => []);
+  const liveTabIds = new Set(
+    tabs.map((t) => t.id).filter((id): id is number => typeof id === 'number')
+  );
+  for (const id of Array.from(openedSidePanelTabIds)) {
+    if (!liveTabIds.has(id)) {
+      openedSidePanelTabIds.delete(id);
+    }
+  }
+  await persistOpenedSidePanelTabs();
+
+  await chrome.sidePanel.setOptions({ enabled: false }).catch(() => {});
+  for (const tab of tabs) {
+    if (typeof tab.id !== 'number') continue;
+    if (openedSidePanelTabIds.has(tab.id)) {
+      await chrome.sidePanel
+        .setOptions({ tabId: tab.id, path: SIDEPANEL_PATH, enabled: true })
+        .catch(() => {});
+    } else {
+      await chrome.sidePanel.setOptions({ tabId: tab.id, enabled: false }).catch(() => {});
+    }
+  }
 }
 
 function setupContextMenu(): void {
@@ -355,7 +463,7 @@ async function activateManualSession(jobId: string): Promise<void> {
 
   try {
     const [activeTab] = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
-    openSidePanelForWindow(activeTab?.windowId);
+    openSidePanelForTab(activeTab);
   } catch {
     // Side panel can still be opened manually via shortcut or popup
   }
@@ -534,12 +642,20 @@ interface RuntimeMessageRequest {
   jobId?: string;
   variations?: ManualVariation[];
   variationId?: string;
+  tabId?: number;
+  allPages?: boolean;
+  activeTabId?: number;
 }
 
 if (typeof chrome !== 'undefined' && chrome.storage?.local) {
   storageReady = chrome.storage.local
-    .get([STORAGE_KEYS.MANUAL_SESSION, STORAGE_KEYS.AUTO_INTERCEPT])
-    .then((data) => {
+    .get([
+      STORAGE_KEYS.MANUAL_SESSION,
+      STORAGE_KEYS.AUTO_INTERCEPT,
+      STORAGE_KEYS.SIDE_PANEL_ALL_PAGES,
+      STORAGE_KEYS.SIDE_PANEL_TAB_IDS,
+    ])
+    .then(async (data) => {
       if (data?.[STORAGE_KEYS.MANUAL_SESSION]) {
         activeManualSession = data[STORAGE_KEYS.MANUAL_SESSION] as ManualSession;
         updateExtensionBadge(activeManualSession);
@@ -547,6 +663,15 @@ if (typeof chrome !== 'undefined' && chrome.storage?.local) {
       if (data?.[STORAGE_KEYS.AUTO_INTERCEPT] === false) {
         autoInterceptEnabled = false;
       }
+      sidePanelAllPages = data?.[STORAGE_KEYS.SIDE_PANEL_ALL_PAGES] === true;
+      openedSidePanelTabIds.clear();
+      const storedTabIds = data?.[STORAGE_KEYS.SIDE_PANEL_TAB_IDS];
+      if (Array.isArray(storedTabIds)) {
+        for (const id of storedTabIds) {
+          if (typeof id === 'number') openedSidePanelTabIds.add(id);
+        }
+      }
+      await applySidePanelScope(sidePanelAllPages);
     })
     .catch(() => {})
     .finally(() => {
@@ -557,17 +682,31 @@ if (typeof chrome !== 'undefined' && chrome.storage?.local) {
 
   chrome.runtime?.onInstalled?.addListener(() => {
     setupContextMenu();
+    void storageReady.then(() => applySidePanelScope(sidePanelAllPages));
   });
 
   chrome.contextMenus?.onClicked?.addListener((info, tab) => {
     if (info.menuItemId === 'open_pluga_sidepanel') {
-      openSidePanelForWindow(tab?.windowId);
+      openSidePanelForTab(tab);
     }
   });
 
   chrome.commands?.onCommand?.addListener((command, tab) => {
     if (command === 'open_side_panel') {
-      openSidePanelForWindow(tab?.windowId);
+      openSidePanelForTab(tab);
+    }
+  });
+
+  chrome.tabs?.onActivated?.addListener((activeInfo) => {
+    if (sidePanelAllPages || !chrome.sidePanel?.setOptions) return;
+    if (!openedSidePanelTabIds.has(activeInfo.tabId)) {
+      chrome.sidePanel.setOptions({ tabId: activeInfo.tabId, enabled: false }).catch(() => {});
+    }
+  });
+
+  chrome.tabs?.onRemoved?.addListener((tabId) => {
+    if (openedSidePanelTabIds.delete(tabId)) {
+      void persistOpenedSidePanelTabs();
     }
   });
 
@@ -630,6 +769,12 @@ if (typeof chrome !== 'undefined' && chrome.storage?.local) {
     if (changes[STORAGE_KEYS.MANUAL_SESSION]) {
       activeManualSession = (changes[STORAGE_KEYS.MANUAL_SESSION].newValue as ManualSession | undefined) ?? null;
       updateExtensionBadge(activeManualSession);
+    }
+    if (changes[STORAGE_KEYS.SIDE_PANEL_ALL_PAGES]) {
+      const nextAllPages = changes[STORAGE_KEYS.SIDE_PANEL_ALL_PAGES].newValue === true;
+      if (nextAllPages !== sidePanelAllPages) {
+        void applySidePanelScope(nextAllPages);
+      }
     }
   });
 
@@ -757,10 +902,33 @@ if (typeof chrome !== 'undefined' && chrome.storage?.local) {
       return false;
     }
 
+    if (request.type === 'SIDEPANEL_TAB_SELECTED') {
+      if (!sidePanelAllPages && typeof request.tabId === 'number') {
+        openedSidePanelTabIds.add(request.tabId);
+        void persistOpenedSidePanelTabs();
+        chrome.sidePanel
+          ?.setOptions?.({ tabId: request.tabId, path: SIDEPANEL_PATH, enabled: true })
+          .catch(() => {});
+      }
+      sendResponse({ success: true });
+      return false;
+    }
+
+    if (request.type === 'SET_SIDE_PANEL_ALL_PAGES') {
+      const nextAllPages = Boolean(request.allPages);
+      (async () => {
+        sidePanelAllPages = nextAllPages;
+        await chrome.storage.local.set({ [STORAGE_KEYS.SIDE_PANEL_ALL_PAGES]: nextAllPages }).catch(() => {});
+        await applySidePanelScope(nextAllPages, request.activeTabId);
+        sendResponse({ success: true });
+      })();
+      return true;
+    }
+
     if (request.type === 'OPEN_SIDE_PANEL') {
       chrome.tabs
         .query({ active: true, lastFocusedWindow: true })
-        .then(([tab]) => openSidePanelForWindow(tab?.windowId))
+        .then(([tab]) => openSidePanelForTab(tab))
         .catch(() => {});
       sendResponse({ success: true });
       return false;

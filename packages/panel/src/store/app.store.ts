@@ -115,6 +115,8 @@ function loadPersistedSettings(): PlugaSettings {
           ...DEFAULT_SETTINGS,
           ...parsed,
           enabledRatios: sanitizeEnabledRatios(parsed.enabledRatios),
+          hdrExportMode: parsed.hdrExportMode === 'tonemap' ? 'tonemap' : 'standard',
+          export16BitPng: Boolean(parsed.export16BitPng),
         };
       }
     }
@@ -338,7 +340,9 @@ export const useAppStore = create<AppState>((set, get) => {
           const images = await PhotoshopService.exportUpscaleTiles(
             grid.tiles,
             state.source,
-            state.settings.exportAlphaMode
+            state.settings.exportAlphaMode,
+            state.settings.hdrExportMode,
+            state.settings.export16BitPng
           );
           const docBounds: BoundingBox = { x: 0, y: 0, w: width, h: height };
 
@@ -383,7 +387,9 @@ export const useAppStore = create<AppState>((set, get) => {
             state.context,
             state.ratio,
             allowedRatios,
-            state.settings.exportAlphaMode
+            state.settings.exportAlphaMode,
+            state.settings.hdrExportMode,
+            state.settings.export16BitPng
           );
 
           inputBase64 = exportRes.inputBase64;

@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import {
   ensurePngDataUrl,
+  STANDARD_RATIOS,
   type AspectRatioType,
   type ReferenceLayer,
   type SourceType,
@@ -12,16 +13,7 @@ import { UpscaleControls } from './UpscaleControls.js';
 
 export const INPAINT_RATIOS: { id: AspectRatioType; label: string }[] = [
   { id: 'auto', label: 'Auto' },
-  { id: '1:1', label: '1:1' },
-  { id: '16:9', label: '16:9' },
-  { id: '4:3', label: '4:3' },
-  { id: '3:4', label: '3:4' },
-  { id: '9:16', label: '9:16' },
-  { id: '21:9', label: '21:9' },
-  { id: '3:2', label: '3:2' },
-  { id: '2:3', label: '2:3' },
-  { id: '4:5', label: '4:5' },
-  { id: '5:4', label: '5:4' },
+  ...STANDARD_RATIOS.map((id) => ({ id, label: id })),
 ];
 
 const CONTEXT_OPTIONS = [
@@ -178,7 +170,9 @@ export const MainPanel: React.FC = () => {
       setRefError(null);
       const ref = await PhotoshopService.exportActiveLayerAsReference(
         references.length + 1,
-        settings.exportAlphaMode
+        settings.exportAlphaMode,
+        settings.hdrExportMode,
+        settings.export16BitPng
       );
       addReference(ref);
     } catch (err: unknown) {
@@ -287,6 +281,14 @@ export const MainPanel: React.FC = () => {
                   <Icon name="x" size={11} />
                 </div>
               </div>
+            </div>
+          )}
+
+          {canvasInfo?.bitDepth === 32 && (
+            <div className="sp-toast-banner">
+              <span className="sp-toast-text">
+                32-bit HDR ({settings.hdrExportMode === 'tonemap' ? 'Tone-map' : 'Standard'} SDR export)
+              </span>
             </div>
           )}
 
@@ -456,7 +458,15 @@ export const MainPanel: React.FC = () => {
 
         {jobsDrawerOpen && (
           <div className="sp-drawer-body">
-            {isGenerating && (
+            {canvasInfo?.bitDepth === 32 && (
+            <div className="sp-toast-banner">
+              <span className="sp-toast-text">
+                32-bit HDR ({settings.hdrExportMode === 'tonemap' ? 'Tone-map' : 'Standard'} SDR export)
+              </span>
+            </div>
+          )}
+
+          {isGenerating && (
               <div className="sp-drawer-running-view">
                 <div className="sp-progress-meta-row">
                   <span className="sp-progress-stage-text">

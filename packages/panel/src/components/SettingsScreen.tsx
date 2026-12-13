@@ -144,6 +144,37 @@ export const SettingsScreen: React.FC = () => {
           </div>
         </div>
 
+        <div className="sp-field-group">
+          <div className="sp-field-label">32-Bit Export</div>
+          <div className="sp-chips-row">
+            <div
+              className={`sp-chip-btn ${settings.hdrExportMode === 'standard' ? 'active' : ''}`}
+              onClick={() => updateSettings({ hdrExportMode: 'standard' })}
+              role="button"
+              tabIndex={0}
+            >
+              Standard
+            </div>
+            <div
+              className={`sp-chip-btn ${settings.hdrExportMode === 'tonemap' ? 'active' : ''}`}
+              onClick={() => updateSettings({ hdrExportMode: 'tonemap' })}
+              role="button"
+              tabIndex={0}
+            >
+              Tone-map
+            </div>
+          </div>
+        </div>
+
+        <label className="sp-checkbox-row" style={{ marginTop: '6px' }}>
+          <input
+            type="checkbox"
+            checked={settings.export16BitPng}
+            onChange={(e) => updateSettings({ export16BitPng: e.target.checked })}
+          />
+          <span className="sp-checkbox-label">Export 16-bit PNG</span>
+        </label>
+
         <label className="sp-checkbox-row" style={{ marginTop: '6px', marginBottom: 0 }}>
           <input
             type="checkbox"

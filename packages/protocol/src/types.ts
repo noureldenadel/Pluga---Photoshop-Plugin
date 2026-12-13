@@ -26,6 +26,10 @@ export type PlatformType = 'manual';
 
 export type ExportAlphaMode = 'alpha' | 'white_matte';
 
+export type HdrExportMode = 'standard' | 'tonemap';
+
+export type DocumentBitDepth = 8 | 16 | 32;
+
 export type AspectRatioType =
   | 'auto'
   | '16:9'
@@ -37,7 +41,11 @@ export type AspectRatioType =
   | '3:2'
   | '2:3'
   | '4:5'
-  | '5:4';
+  | '5:4'
+  | '4:1'
+  | '1:4'
+  | '8:1'
+  | '1:8';
 
 export type StandardRatio = Exclude<AspectRatioType, 'auto'>;
 

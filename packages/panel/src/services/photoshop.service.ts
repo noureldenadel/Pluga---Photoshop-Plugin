@@ -2,17 +2,25 @@ import {
   base64ToBytes,
   bytesToBase64,
   calculateCropBounds,
+  convertFloat32ToRgba16,
+  convertFloat32ToRgba8,
+  detectImageExtension,
+  encodeRgba16ToPngBase64,
   encodeRgbaToPngBase64,
   ensurePngDataUrl,
   generateLayerName,
   getTileSeamEdges,
   MIN_IMAGE_BASE64_LENGTH,
+  normalizePhotoshop16ToRgba16,
+  normalizeToRgba8,
   type AspectRatioType,
   type BoundingBox,
   type ContextPreset,
   type CropResult,
+  type DocumentBitDepth,
   type DocumentDimensions,
   type ExportAlphaMode,
+  type HdrExportMode,
   type Job,
   type JobResultVariant,
   type ReferenceLayer,
@@ -46,6 +54,8 @@ interface PsDocument {
   title?: string;
   width?: number;
   height?: number;
+  resolution?: PsUnitValue;
+  bitsPerChannel?: number | string;
   activeLayers?: PsLayer[];
   layers?: PsLayer[];
 }
@@ -75,6 +85,8 @@ interface BatchPlayResult {
   bounds?: PsBounds;
   selection?: PsBounds;
   layerID?: number;
+  depth?: number;
+  resolution?: PsUnitValue;
   [key: string]: unknown;
 }
 
@@ -90,7 +102,9 @@ interface PsAction {
 interface PsImageData {
   width?: number;
   height?: number;
-  getData: () => Promise<Uint8Array>;
+  components?: number;
+  componentSize?: number;
+  getData: () => Promise<Uint8Array | Uint16Array | Float32Array>;
   dispose: () => void;
 }
 
@@ -219,7 +233,19 @@ export interface CanvasSelectionInfo {
   docDimensions?: DocumentDimensions;
   selectionBounds?: BoundingBox;
   activeLayerName?: string;
+  bitDepth?: DocumentBitDepth;
 }
+
+export interface DocumentColorInfo {
+  bitDepth: DocumentBitDepth;
+  resolution: number;
+}
+
+type ExtractedRgbaBuffer =
+  | { bitDepth: 8; data: Uint8Array }
+  | { bitDepth: 16; data: Uint16Array };
+
+const SRGB_COLOR_PROFILE = 'sRGB IEC61966-2.1';
 
 interface PixelBounds {
   left: number;
@@ -239,6 +265,18 @@ function parseUnitValue(v: PsUnitValue | undefined, fallback = 0): number {
   if (typeof v.value === 'number') return v.value;
   if (typeof v._value === 'number') return v._value;
   return fallback;
+}
+
+export function parseBitDepth(raw: unknown): DocumentBitDepth {
+  if (raw === 32) return 32;
+  if (raw === 16) return 16;
+  if (raw === 8) return 8;
+  if (typeof raw === 'string') {
+    const normalized = raw.toLowerCase();
+    if (normalized.includes('32') || normalized.includes('thirtytwo')) return 32;
+    if (normalized.includes('16') || normalized.includes('sixteen')) return 16;
+  }
+  return 8;
 }
 
 function applyWhiteMatteInPlace(rgba: Uint8Array): void {
@@ -261,15 +299,57 @@ function applyWhiteMatteInPlace(rgba: Uint8Array): void {
   }
 }
 
-function resampleRgbaBilinear(
-  src: Uint8Array,
+function applyWhiteMatte16InPlace(rgba16: Uint16Array): void {
+  for (let i = 0; i < rgba16.length; i += 4) {
+    const a = rgba16[i + 3];
+    if (a === 65535) continue;
+    if (a === 0) {
+      rgba16[i] = 65535;
+      rgba16[i + 1] = 65535;
+      rgba16[i + 2] = 65535;
+      rgba16[i + 3] = 65535;
+    } else {
+      const alpha = a / 65535;
+      const inv = 65535 * (1 - alpha);
+      rgba16[i] = Math.round(rgba16[i] * alpha + inv);
+      rgba16[i + 1] = Math.round(rgba16[i + 1] * alpha + inv);
+      rgba16[i + 2] = Math.round(rgba16[i + 2] * alpha + inv);
+      rgba16[i + 3] = 65535;
+    }
+  }
+}
+
+function encodeExtractedRgba(
+  buf: ExtractedRgbaBuffer,
+  width: number,
+  height: number,
+  exportAlphaMode: ExportAlphaMode
+): string {
+  if (buf.bitDepth === 16) {
+    if (exportAlphaMode === 'white_matte') {
+      applyWhiteMatte16InPlace(buf.data);
+    }
+    return encodeRgba16ToPngBase64(buf.data, width, height);
+  }
+  if (exportAlphaMode === 'white_matte') {
+    applyWhiteMatteInPlace(buf.data);
+  }
+  return encodeRgbaToPngBase64(buf.data, width, height);
+}
+
+function resampleRgbaBilinear<T extends Uint8Array | Uint16Array>(
+  src: T,
   srcW: number,
   srcH: number,
   dstW: number,
   dstH: number
-): Uint8Array {
+): T {
   if (srcW === dstW && srcH === dstH) return src;
-  const dst = new Uint8Array(dstW * dstH * 4);
+  const dst = (
+    src instanceof Uint16Array
+      ? new Uint16Array(dstW * dstH * 4)
+      : new Uint8Array(dstW * dstH * 4)
+  ) as T;
   const xRatio = srcW / dstW;
   const yRatio = srcH / dstH;
 
@@ -338,16 +418,7 @@ export class PhotoshopService {
 
     if (bytes.byteLength < MIN_IMAGE_BASE64_LENGTH) return false;
 
-    let ext = 'png';
-    if (bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) {
-      ext = 'jpg';
-    } else if (bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4e && bytes[3] === 0x47) {
-      ext = 'png';
-    } else if (bytes[0] === 0x52 && bytes[1] === 0x49 && bytes[2] === 0x46 && bytes[3] === 0x46) {
-      ext = 'webp';
-    } else if (bytes[0] === 0x47 && bytes[1] === 0x49 && bytes[2] === 0x46) {
-      ext = 'gif';
-    }
+    const ext = detectImageExtension(bytes);
 
     let tempFile: UxpFileEntry | null = null;
     try {
@@ -463,13 +534,56 @@ export class PhotoshopService {
     return null;
   }
 
+  private static async getDocumentColorInfo(doc?: PsDocument | null): Promise<DocumentColorInfo> {
+    const targetDoc = doc ?? psApp?.activeDocument;
+    if (!targetDoc) return { bitDepth: 8, resolution: 72 };
+
+    let bitDepth: DocumentBitDepth =
+      targetDoc.bitsPerChannel !== undefined ? parseBitDepth(targetDoc.bitsPerChannel) : 8;
+    let resolution = parseUnitValue(targetDoc.resolution, 72);
+
+    if (psAction && (targetDoc.bitsPerChannel === undefined || targetDoc.resolution === undefined)) {
+      try {
+        const docRef = { _ref: 'document', _id: targetDoc.id };
+        const res = await psAction.batchPlay(
+          [
+            { _obj: 'get', _target: [{ _property: 'depth' }, docRef] },
+            { _obj: 'get', _target: [{ _property: 'resolution' }, docRef] },
+          ],
+          { synchronousExecution: true }
+        );
+        if (targetDoc.bitsPerChannel === undefined && res[0]?.depth !== undefined) {
+          bitDepth = parseBitDepth(res[0].depth);
+        }
+        if (targetDoc.resolution === undefined && res[1]?.resolution !== undefined) {
+          resolution = parseUnitValue(res[1].resolution, 72);
+        }
+      } catch {
+        // Use DOM or default metadata if batchPlay query is unavailable
+      }
+    }
+
+    return {
+      bitDepth,
+      resolution: resolution > 0 ? Math.round(resolution) : 72,
+    };
+  }
+
   private static async extractLayerPixelsBase64(
-    docId: number,
+    doc: PsDocument,
     layerId: number,
     bounds: PixelBounds,
-    exportAlphaMode: ExportAlphaMode = 'alpha'
+    exportAlphaMode: ExportAlphaMode = 'alpha',
+    hdrExportMode: HdrExportMode = 'standard',
+    export16BitPng = false
   ): Promise<string> {
-    if (exportAlphaMode !== 'white_matte') {
+    const { bitDepth } = await this.getDocumentColorInfo(doc);
+    const shouldSkipQuickExport =
+      exportAlphaMode === 'white_matte' ||
+      bitDepth === 32 ||
+      (bitDepth === 16 && export16BitPng);
+
+    if (!shouldSkipQuickExport) {
       try {
         const uxp = loadRuntimeModule<UxpModule>('uxp');
         const fs = uxp?.storage?.localFileSystem;
@@ -521,37 +635,18 @@ export class PhotoshopService {
     }
 
     if (psImaging && bounds.w > 0 && bounds.h > 0) {
-      let pixels: PsPixelsResult | null = null;
-      try {
-        pixels = await psImaging.getPixels({
-          documentID: docId,
-          layerID: layerId,
-          sourceBounds: {
-            left: bounds.left,
-            top: bounds.top,
-            right: bounds.right,
-            bottom: bounds.bottom,
-          },
-          targetSize: {
-            width: bounds.w,
-            height: bounds.h,
-          },
-          colorSpace: 'RGB',
-          componentSize: 8,
-          hasAlpha: true,
-        });
-
-        const rawData = await pixels.imageData.getData();
-        if (rawData && rawData.length >= bounds.w * bounds.h * 4) {
-          if (exportAlphaMode === 'white_matte') {
-            applyWhiteMatteInPlace(rawData);
-          }
-          return encodeRgbaToPngBase64(rawData, bounds.w, bounds.h);
-        }
-      } catch (imagingErr: unknown) {
-        console.warn('[PhotoshopService] Imaging extractLayerPixels notice:', imagingErr);
-      } finally {
-        pixels?.imageData.dispose();
+      const extracted = await this.extractCropRgba(
+        doc.id,
+        { x: bounds.left, y: bounds.top, w: bounds.w, h: bounds.h },
+        bounds.w,
+        bounds.h,
+        bitDepth,
+        hdrExportMode,
+        export16BitPng,
+        layerId
+      );
+      if (extracted) {
+        return encodeExtractedRgba(extracted, bounds.w, bounds.h, exportAlphaMode);
       }
     }
 
@@ -560,7 +655,9 @@ export class PhotoshopService {
 
   public static async exportActiveLayerAsReference(
     order: number,
-    exportAlphaMode: ExportAlphaMode = 'alpha'
+    exportAlphaMode: ExportAlphaMode = 'alpha',
+    hdrExportMode: HdrExportMode = 'standard',
+    export16BitPng = false
   ): Promise<ReferenceLayer> {
     initPhotoshop();
 
@@ -589,10 +686,25 @@ export class PhotoshopService {
 
     const exportedBase64 = psCore?.executeAsModal
       ? await psCore.executeAsModal(
-          () => this.extractLayerPixelsBase64(doc.id, layerId, bounds, exportAlphaMode),
+          () =>
+            this.extractLayerPixelsBase64(
+              doc,
+              layerId,
+              bounds,
+              exportAlphaMode,
+              hdrExportMode,
+              export16BitPng
+            ),
           { commandName: `Export Reference: ${rawLayerName}` }
         )
-      : await this.extractLayerPixelsBase64(doc.id, layerId, bounds, exportAlphaMode);
+      : await this.extractLayerPixelsBase64(
+          doc,
+          layerId,
+          bounds,
+          exportAlphaMode,
+          hdrExportMode,
+          export16BitPng
+        );
 
     if (!exportedBase64 || exportedBase64.length < MIN_IMAGE_BASE64_LENGTH) {
       throw new Error(`Failed to extract pixels for "${rawLayerName}".`);
@@ -977,6 +1089,8 @@ export class PhotoshopService {
         }
       }
 
+      const { bitDepth } = await this.getDocumentColorInfo(doc);
+
       return {
         hasDocument: true,
         docId: doc.id,
@@ -985,6 +1099,7 @@ export class PhotoshopService {
         docDimensions,
         selectionBounds,
         activeLayerName,
+        bitDepth,
       };
     } catch (err: unknown) {
       console.warn('[PhotoshopService] Notice fetching canvas selection info:', err);
@@ -1050,19 +1165,53 @@ export class PhotoshopService {
     };
   }
 
+  private static async fetchPixelsWithProfileFallback(
+    options: Record<string, unknown>,
+    useSrgbProfile: boolean
+  ): Promise<PsPixelsResult> {
+    if (!psImaging) {
+      throw new Error('Photoshop Imaging API unavailable.');
+    }
+    if (!useSrgbProfile) {
+      return psImaging.getPixels(options);
+    }
+    try {
+      return await psImaging.getPixels({
+        ...options,
+        colorProfile: SRGB_COLOR_PROFILE,
+      });
+    } catch {
+      // Retry without explicit profile if the active document mode rejects sRGB conversion
+      return psImaging.getPixels(options);
+    }
+  }
+
   /**
-   * Extracts RGBA pixels for either the full composite document (`layerId === undefined`)
-   * or a specific single layer (`layerId !== undefined`), placing clipped transparent
-   * regions accurately into the requested `crop` coordinate space before scaling.
+   * Extracts normalized RGBA pixels (8-bit or opt-in 16-bit) for either the full composite
+   * (`layerId === undefined`) or a specific layer (`layerId !== undefined`), handling 1–4
+   * component buffers, wide-gamut sRGB conversion, and 32-bit HDR transfer curves.
    */
   private static async extractCropRgba(
     docId: number,
     crop: BoundingBox,
     finalWidth: number,
     finalHeight: number,
+    docBitDepth: DocumentBitDepth = 8,
+    hdrExportMode: HdrExportMode = 'standard',
+    export16BitPng = false,
     layerId?: number
-  ): Promise<Uint8Array | null> {
+  ): Promise<ExtractedRgbaBuffer | null> {
     if (!psImaging) return null;
+
+    const want16BitOutput = export16BitPng && docBitDepth >= 16;
+    const emptyOutput = (): ExtractedRgbaBuffer =>
+      want16BitOutput
+        ? { bitDepth: 16, data: new Uint16Array(finalWidth * finalHeight * 4) }
+        : { bitDepth: 8, data: new Uint8Array(finalWidth * finalHeight * 4) };
+
+    const requestComponentSize: DocumentBitDepth =
+      docBitDepth === 32 ? 32 : want16BitOutput ? 16 : 8;
+    const useSrgbProfile = requestComponentSize !== 32;
 
     let pixels: PsPixelsResult | null = null;
     try {
@@ -1075,8 +1224,7 @@ export class PhotoshopService {
           bottom: crop.y + crop.h,
         },
         colorSpace: 'RGB',
-        componentSize: 8,
-        hasAlpha: true,
+        componentSize: requestComponentSize,
       };
 
       if (layerId !== undefined) {
@@ -1085,16 +1233,67 @@ export class PhotoshopService {
         options.targetSize = { width: finalWidth, height: finalHeight };
       }
 
-      pixels = await psImaging.getPixels(options);
+      pixels = await this.fetchPixelsWithProfileFallback(options, useSrgbProfile);
       const rawBuffer = await pixels.imageData.getData();
-      if (!rawBuffer || rawBuffer.byteLength === 0) {
-        return new Uint8Array(finalWidth * finalHeight * 4);
+      if (!rawBuffer || rawBuffer.length === 0) {
+        return emptyOutput();
       }
 
       const sb = pixels.sourceBounds;
+      const srcLeft = sb ? Math.round(sb.left) : crop.x;
+      const srcTop = sb ? Math.round(sb.top) : crop.y;
+      const fallbackW =
+        layerId === undefined
+          ? finalWidth
+          : sb
+          ? Math.max(0, Math.round(sb.right - sb.left))
+          : crop.w;
+      const fallbackH =
+        layerId === undefined
+          ? finalHeight
+          : sb
+          ? Math.max(0, Math.round(sb.bottom - sb.top))
+          : crop.h;
+      const srcW = pixels.imageData.width || fallbackW;
+      const srcH = pixels.imageData.height || fallbackH;
+
+      if (srcW <= 0 || srcH <= 0) {
+        return emptyOutput();
+      }
+
+      const inferredComponents = Math.round(rawBuffer.length / (srcW * srcH));
+      const components = pixels.imageData.components || inferredComponents;
+      if (components < 1 || components > 4 || rawBuffer.length < srcW * srcH * components) {
+        return emptyOutput();
+      }
+
+      let normalized: ExtractedRgbaBuffer;
+      if (rawBuffer instanceof Float32Array) {
+        normalized = want16BitOutput
+          ? {
+              bitDepth: 16,
+              data: convertFloat32ToRgba16(rawBuffer, srcW, srcH, components, hdrExportMode),
+            }
+          : {
+              bitDepth: 8,
+              data: convertFloat32ToRgba8(rawBuffer, srcW, srcH, components, hdrExportMode),
+            };
+      } else if (rawBuffer instanceof Uint16Array) {
+        normalized = {
+          bitDepth: 16,
+          data: normalizePhotoshop16ToRgba16(rawBuffer, srcW, srcH, components, true),
+        };
+      } else {
+        normalized = {
+          bitDepth: 8,
+          data: normalizeToRgba8(rawBuffer, srcW, srcH, components),
+        };
+      }
+
       const isExactTargetBuffer =
         layerId === undefined &&
-        rawBuffer.byteLength === finalWidth * finalHeight * 4 &&
+        srcW === finalWidth &&
+        srcH === finalHeight &&
         (!sb ||
           (Math.round(sb.left) === crop.x &&
             Math.round(sb.top) === crop.y &&
@@ -1102,40 +1301,51 @@ export class PhotoshopService {
             Math.round(sb.bottom - sb.top) === crop.h));
 
       if (isExactTargetBuffer) {
-        return rawBuffer;
+        return normalized;
       }
 
-      const srcLeft = sb ? Math.round(sb.left) : crop.x;
-      const srcTop = sb ? Math.round(sb.top) : crop.y;
-      const srcW = pixels.imageData.width || (sb ? Math.max(0, Math.round(sb.right - sb.left)) : crop.w);
-      const srcH = pixels.imageData.height || (sb ? Math.max(0, Math.round(sb.bottom - sb.top)) : crop.h);
-
-      if (srcW <= 0 || srcH <= 0 || rawBuffer.byteLength < srcW * srcH * 4) {
-        return new Uint8Array(finalWidth * finalHeight * 4);
+      const offsetX = srcLeft - crop.x;
+      const offsetY = srcTop - crop.y;
+      if (normalized.bitDepth === 16) {
+        const unscaledCrop = new Uint16Array(crop.w * crop.h * 4);
+        for (let sy = 0; sy < srcH; sy++) {
+          const dy = sy + offsetY;
+          if (dy < 0 || dy >= crop.h) continue;
+          const copyStartX = Math.max(0, -offsetX);
+          const copyEndX = Math.min(srcW, crop.w - offsetX);
+          if (copyEndX <= copyStartX) continue;
+          const srcStart = (sy * srcW + copyStartX) * 4;
+          const srcEnd = (sy * srcW + copyEndX) * 4;
+          const dstStart = (dy * crop.w + (copyStartX + offsetX)) * 4;
+          unscaledCrop.set(normalized.data.subarray(srcStart, srcEnd), dstStart);
+        }
+        return {
+          bitDepth: 16,
+          data: resampleRgbaBilinear(unscaledCrop, crop.w, crop.h, finalWidth, finalHeight),
+        };
       }
 
       const unscaledCrop = new Uint8Array(crop.w * crop.h * 4);
-      const offsetX = srcLeft - crop.x;
-      const offsetY = srcTop - crop.y;
-
       for (let sy = 0; sy < srcH; sy++) {
         const dy = sy + offsetY;
         if (dy < 0 || dy >= crop.h) continue;
         const copyStartX = Math.max(0, -offsetX);
         const copyEndX = Math.min(srcW, crop.w - offsetX);
         if (copyEndX <= copyStartX) continue;
-
-        const srcByteStart = (sy * srcW + copyStartX) * 4;
-        const srcByteEnd = (sy * srcW + copyEndX) * 4;
-        const dstByteStart = (dy * crop.w + (copyStartX + offsetX)) * 4;
-        unscaledCrop.set(rawBuffer.subarray(srcByteStart, srcByteEnd), dstByteStart);
+        const srcStart = (sy * srcW + copyStartX) * 4;
+        const srcEnd = (sy * srcW + copyEndX) * 4;
+        const dstStart = (dy * crop.w + (copyStartX + offsetX)) * 4;
+        unscaledCrop.set(normalized.data.subarray(srcStart, srcEnd), dstStart);
       }
 
-      return resampleRgbaBilinear(unscaledCrop, crop.w, crop.h, finalWidth, finalHeight);
+      return {
+        bitDepth: 8,
+        data: resampleRgbaBilinear(unscaledCrop, crop.w, crop.h, finalWidth, finalHeight),
+      };
     } catch {
       // Layer may have zero pixels intersecting crop bounds; return transparent crop buffer
       if (layerId !== undefined) {
-        return new Uint8Array(finalWidth * finalHeight * 4);
+        return emptyOutput();
       }
       return null;
     } finally {
@@ -1182,8 +1392,11 @@ export class PhotoshopService {
     originalLayerIds: number[],
     crop: BoundingBox,
     finalWidth: number,
-    finalHeight: number
-  ): Promise<Uint8Array | null> {
+    finalHeight: number,
+    docBitDepth: DocumentBitDepth,
+    hdrExportMode: HdrExportMode,
+    export16BitPng: boolean
+  ): Promise<ExtractedRgbaBuffer | null> {
     if (!psAction) return null;
     let tempLayerId = 0;
 
@@ -1219,7 +1432,16 @@ export class PhotoshopService {
       }
 
       if (!tempLayerId) return null;
-      return await this.extractCropRgba(doc.id, crop, finalWidth, finalHeight, tempLayerId);
+      return await this.extractCropRgba(
+        doc.id,
+        crop,
+        finalWidth,
+        finalHeight,
+        docBitDepth,
+        hdrExportMode,
+        export16BitPng,
+        tempLayerId
+      );
     } finally {
       if (tempLayerId > 0) {
         await psAction
@@ -1237,24 +1459,62 @@ export class PhotoshopService {
     source: SourceType,
     crop: BoundingBox,
     outW: number,
-    outH: number
-  ): Promise<Uint8Array | null> {
+    outH: number,
+    docBitDepth: DocumentBitDepth,
+    hdrExportMode: HdrExportMode,
+    export16BitPng: boolean
+  ): Promise<ExtractedRgbaBuffer | null> {
     if (source === 'visible') {
-      return this.extractCropRgba(doc.id, crop, outW, outH);
+      return this.extractCropRgba(
+        doc.id,
+        crop,
+        outW,
+        outH,
+        docBitDepth,
+        hdrExportMode,
+        export16BitPng
+      );
     }
 
     if (source === 'activeLayer') {
       const activeLayer = doc.activeLayers?.[0];
       if (!activeLayer) return null;
       if (!activeLayer.layers) {
-        return this.extractCropRgba(doc.id, crop, outW, outH, activeLayer.id);
+        return this.extractCropRgba(
+          doc.id,
+          crop,
+          outW,
+          outH,
+          docBitDepth,
+          hdrExportMode,
+          export16BitPng,
+          activeLayer.id
+        );
       }
-      return this.extractMergedSelectionLayersRgba(doc, [activeLayer.id], crop, outW, outH);
+      return this.extractMergedSelectionLayersRgba(
+        doc,
+        [activeLayer.id],
+        crop,
+        outW,
+        outH,
+        docBitDepth,
+        hdrExportMode,
+        export16BitPng
+      );
     }
 
     const selected = doc.activeLayers ?? [];
     if (selected.length === 1 && !selected[0].layers) {
-      return this.extractCropRgba(doc.id, crop, outW, outH, selected[0].id);
+      return this.extractCropRgba(
+        doc.id,
+        crop,
+        outW,
+        outH,
+        docBitDepth,
+        hdrExportMode,
+        export16BitPng,
+        selected[0].id
+      );
     }
     if (selected.length > 0) {
       return this.extractMergedSelectionLayersRgba(
@@ -1262,20 +1522,25 @@ export class PhotoshopService {
         selected.map((l) => l.id),
         crop,
         outW,
-        outH
+        outH,
+        docBitDepth,
+        hdrExportMode,
+        export16BitPng
       );
     }
     return null;
   }
 
   /**
-   * Exports every upscale tile of the full canvas at native size, honoring `source`
-   * and `exportAlphaMode`. One modal covers all tiles.
+   * Exports every upscale tile of the full canvas at native size, honoring `source`,
+   * `exportAlphaMode`, `hdrExportMode`, and `export16BitPng`. One modal covers all tiles.
    */
   public static async exportUpscaleTiles(
     tiles: UpscaleTile[],
     source: SourceType = 'visible',
-    exportAlphaMode: ExportAlphaMode = 'alpha'
+    exportAlphaMode: ExportAlphaMode = 'alpha',
+    hdrExportMode: HdrExportMode = 'standard',
+    export16BitPng = false
   ): Promise<string[]> {
     initPhotoshop();
 
@@ -1295,6 +1560,7 @@ export class PhotoshopService {
           throw new Error('No active document open in Photoshop.');
         }
 
+        const { bitDepth } = await this.getDocumentColorInfo(doc);
         const images: string[] = [];
         for (const tile of tiles) {
           const rgba = await this.extractSourceRgba(
@@ -1302,15 +1568,15 @@ export class PhotoshopService {
             source,
             { x: tile.x, y: tile.y, w: tile.w, h: tile.h },
             tile.w,
-            tile.h
+            tile.h,
+            bitDepth,
+            hdrExportMode,
+            export16BitPng
           );
-          if (!rgba || rgba.byteLength < tile.w * tile.h * 4) {
+          if (!rgba || rgba.data.length < tile.w * tile.h * 4) {
             throw new Error(`Failed to export tile ${tile.index + 1}.`);
           }
-          if (exportAlphaMode === 'white_matte') {
-            applyWhiteMatteInPlace(rgba);
-          }
-          images.push(encodeRgbaToPngBase64(rgba, tile.w, tile.h));
+          images.push(encodeExtractedRgba(rgba, tile.w, tile.h, exportAlphaMode));
         }
         return images;
       },
@@ -1358,12 +1624,23 @@ export class PhotoshopService {
         let targetDoc = sourceDoc;
         if (upscale.output === 'new') {
           if (!docs) return 0;
+          const sourceColorInfo = await this.getDocumentColorInfo(sourceDoc);
           targetDoc = await docs.add({
             width: Math.round(upscale.docWidth * scale),
             height: Math.round(upscale.docHeight * scale),
-            resolution: 72,
+            resolution: sourceColorInfo.resolution,
             name: `Pluga Upscale ${upscale.cols}x${upscale.rows}`,
           });
+          if (sourceColorInfo.bitDepth === 16 || sourceColorInfo.bitDepth === 32) {
+            try {
+              await action.batchPlay(
+                [{ _obj: 'convertMode', depth: sourceColorInfo.bitDepth }],
+                { synchronousExecution: true }
+              );
+            } catch (depthErr: unknown) {
+              console.warn('[PhotoshopService] Notice matching new doc bit depth:', depthErr);
+            }
+          }
         } else if (targetDoc && app.activeDocument?.id !== targetDoc.id) {
           app.activeDocument = targetDoc;
         }
@@ -1482,15 +1759,17 @@ export class PhotoshopService {
   }
 
   /**
-   * Exports selection crop honoring `source` (`visible`, `activeLayer`, `selectedLayers`)
-   * and `exportAlphaMode` (`alpha` vs `white_matte`).
+   * Exports selection crop honoring `source` (`visible`, `activeLayer`, `selectedLayers`),
+   * `exportAlphaMode`, `hdrExportMode`, and `export16BitPng`.
    */
   public static async exportSelection(
     source: SourceType = 'visible',
     context: ContextPreset = 'none',
     ratio: AspectRatioType = 'auto',
     allowedRatios?: Exclude<AspectRatioType, 'auto'>[],
-    exportAlphaMode: ExportAlphaMode = 'alpha'
+    exportAlphaMode: ExportAlphaMode = 'alpha',
+    hdrExportMode: HdrExportMode = 'standard',
+    export16BitPng = false
   ): Promise<SelectionExportResult> {
     initPhotoshop();
 
@@ -1532,34 +1811,43 @@ export class PhotoshopService {
           throw new Error('No active document open in Photoshop.');
         }
 
+        const { bitDepth } = await this.getDocumentColorInfo(doc);
         const crop = cropResult.cropBox;
         const outW = cropResult.finalWidth;
         const outH = cropResult.finalHeight;
-        const rgbaBuffer = await this.extractSourceRgba(doc, source, crop, outW, outH);
+        const rgbaBuffer = await this.extractSourceRgba(
+          doc,
+          source,
+          crop,
+          outW,
+          outH,
+          bitDepth,
+          hdrExportMode,
+          export16BitPng
+        );
 
         let inputBase64 = '';
-        if (rgbaBuffer && rgbaBuffer.byteLength >= outW * outH * 4) {
-          if (exportAlphaMode === 'white_matte') {
-            applyWhiteMatteInPlace(rgbaBuffer);
-          }
-          inputBase64 = encodeRgbaToPngBase64(rgbaBuffer, outW, outH);
+        if (rgbaBuffer && rgbaBuffer.data.length >= outW * outH * 4) {
+          inputBase64 = encodeExtractedRgba(rgbaBuffer, outW, outH, exportAlphaMode);
         } else if (psImaging && source === 'visible') {
           // Secondary fallback via psImaging.encodeImageData
           let pixels: PsPixelsResult | null = null;
           try {
-            pixels = await psImaging.getPixels({
-              documentID: doc.id,
-              sourceBounds: {
-                left: crop.x,
-                top: crop.y,
-                right: crop.x + crop.w,
-                bottom: crop.y + crop.h,
+            pixels = await this.fetchPixelsWithProfileFallback(
+              {
+                documentID: doc.id,
+                sourceBounds: {
+                  left: crop.x,
+                  top: crop.y,
+                  right: crop.x + crop.w,
+                  bottom: crop.y + crop.h,
+                },
+                targetSize: { width: outW, height: outH },
+                colorSpace: 'RGB',
+                componentSize: 8,
               },
-              targetSize: { width: outW, height: outH },
-              colorSpace: 'RGB',
-              componentSize: 8,
-              hasAlpha: true,
-            });
+              bitDepth !== 32
+            );
             const encoded = await psImaging.encodeImageData({
               imageData: pixels.imageData,
               base64: true,
@@ -1641,6 +1929,7 @@ export class PhotoshopService {
 
           try {
             const doc = resolvedTargetDoc;
+            const { bitDepth: targetDocBitDepth } = await this.getDocumentColorInfo(doc);
             const docW = doc.width || 4096;
             const docH = doc.height || 4096;
             const crop = job.cropBounds || { x: 0, y: 0, w: docW, h: docH };
@@ -1686,7 +1975,8 @@ export class PhotoshopService {
                   );
                   currentLayerId = layerResult[0]?.layerID || doc.activeLayers?.[0]?.id || 0;
 
-                  if (psImaging && currentLayerId) {
+                  // decodeImageData produces 8-bit buffers; only use putPixels fallback on 8-bit documents
+                  if (psImaging && currentLayerId && targetDocBitDepth === 8) {
                     try {
                       const cleanB64 = variant.previewBase64
                         .replace(/^data:.*?;base64,/, '')

@@ -27,8 +27,8 @@ Most AI integrations either lock you into one API or try to hijack websites with
 | **Universal Web Studio Support** | Works side by side with Midjourney Web, ComfyUI, Civitai, Leonardo, Ideogram, Recraft, Krea, FLUX, or any local UI—type prompts directly on the platform you love. |
 | **100% Anti-Bot Immunity** | Zero content scripts, zero DOM injection, zero synthetic clicks or typing. Pluga operates strictly inside Chrome's native **Side Panel (`chrome.sidePanel`)**. |
 | **Zero-Disk Download Interception** | Click **Download** on any generated image—Pluga captures the image in memory, suppresses Chrome's OS **"Save As"** dialog, and leaves zero clutter in your `Downloads` folder. |
-| **Precision Inpaint & References** | Export **Visible Layers**, **Active Layer**, or **Selected Only** with extra **Reference Layers**, context padding (`None` / `Tight` / `Normal` / `Wide`), live mask feathering, and `Hold O` before/after comparison. |
-| **Custom Platform Aspect Ratios** | Activate only the ratios your AI tool supports (`1:1`, `16:9`, `4:3`, `3:4`, `9:16`, `21:9`, `3:2`, `2:3`, `4:5`, `5:4`) in Settings so `Auto` ratio matching always hits valid dimensions. |
+| **Precision Inpaint & References** | Export **Visible Layers**, **Active Layer**, or **Selected Only** with extra **Reference Layers**, context padding (`None` / `Tight` / `Normal` / `Wide`), live mask feathering, `Hold O` before/after comparison, and full **8/16/32-bit** Photoshop color-managed round-trips. |
+| **Custom Platform Aspect Ratios** | Activate only the ratios your AI tool supports (`1:1`, `16:9`, `4:3`, `3:4`, `9:16`, `21:9`, `3:2`, `2:3`, `4:5`, `5:4`, `4:1`, `1:4`, `8:1`, `1:8`) in Settings so `Auto` ratio matching always hits valid dimensions. |
 | **1K Tiled Canvas Upscaler** | Split full high-res canvases into overlapping `1120×1120px` (`Auto 1K`) or `Custom` (`1×1`–`6×6`) grids, upscale any subset of tiles in Chrome, and stitch them back with seamless feathered edges. |
 
 ---

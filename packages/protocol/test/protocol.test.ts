@@ -4,6 +4,13 @@ import {
   sha256Sync,
   encodeRgbaToPng,
   encodeRgbaToPngBase64,
+  encodeRgba16ToPng,
+  encodeRgba16ToPngBase64,
+  normalizeToRgba8,
+  normalizePhotoshop16ToRgba16,
+  convertFloat32ToRgba8,
+  convertFloat32ToRgba16,
+  detectImageExtension,
   base64ToBytes,
   bytesToBase64,
   chunkPayload,
@@ -135,17 +142,44 @@ describe('Pluga Protocol Tests', () => {
     expect(getAspectRatioString(1920, 1080)).toBe('16:9');
     expect(getAspectRatioString(1000, 1000)).toBe('1:1');
     expect(getAspectRatioString(1200, 1600)).toBe('3:4');
+    expect(getAspectRatioString(1600, 400)).toBe('4:1');
+    expect(getAspectRatioString(400, 1600)).toBe('1:4');
+    expect(getAspectRatioString(2400, 300)).toBe('8:1');
+    expect(getAspectRatioString(300, 2400)).toBe('1:8');
     expect(getAspectRatioString(1000, 1000, '16:9')).toBe('16:9');
     expect(getAspectRatioString(1920, 1080, 'auto')).toBe('16:9');
   });
 
-  it('encodes RGBA buffer to valid PNG signature and round-trips Base64 helpers', () => {
+  it('matches extreme banner and skyscraper aspect ratios in calculateCropBounds', () => {
+    const doc = { width: 4000, height: 4000 };
+    const wideBanner = calculateCropBounds({ x: 100, y: 100, w: 1600, h: 200 }, doc, 'none', 'auto');
+    expect(wideBanner.targetRatioName).toBe('8:1');
+
+    const skyscraper = calculateCropBounds({ x: 100, y: 100, w: 200, h: 1600 }, doc, 'none', 'auto');
+    expect(skyscraper.targetRatioName).toBe('1:8');
+
+    const panoramic = calculateCropBounds({ x: 100, y: 100, w: 1200, h: 300 }, doc, 'none', '4:1');
+    expect(panoramic.targetRatioName).toBe('4:1');
+    expect(panoramic.cropBox.w).toBe(1200);
+    expect(panoramic.cropBox.h).toBe(300);
+
+    const tallBanner = calculateCropBounds({ x: 100, y: 100, w: 300, h: 1200 }, doc, 'none', '1:4');
+    expect(tallBanner.targetRatioName).toBe('1:4');
+    expect(tallBanner.cropBox.w).toBe(300);
+    expect(tallBanner.cropBox.h).toBe(1200);
+  });
+
+  it('encodes RGBA buffer to valid 8-bit and 16-bit PNGs with sRGB chunk', () => {
     const rgba = new Uint8Array([255, 0, 0, 255, 0, 255, 0, 255, 0, 0, 255, 255, 255, 255, 255, 255]);
     const png = encodeRgbaToPng(2, 2, rgba);
     expect(png[0]).toBe(0x89);
     expect(png[1]).toBe(0x50);
     expect(png[2]).toBe(0x4e);
     expect(png[3]).toBe(0x47);
+    // IHDR bit depth at offset 8 (sig) + 8 (len+type) + 8 (w+h) = 24
+    expect(png[24]).toBe(8);
+    // sRGB chunk type starts immediately after IHDR (8 + 25 = 33; type at 37..40)
+    expect(String.fromCharCode(png[37], png[38], png[39], png[40])).toBe('sRGB');
 
     const dataUrl = encodeRgbaToPngBase64(rgba, 2, 2);
     expect(dataUrl.startsWith('data:image/png;base64,')).toBe(true);
@@ -153,5 +187,62 @@ describe('Pluga Protocol Tests', () => {
     const decoded = base64ToBytes(dataUrl);
     expect(Array.from(decoded)).toEqual(Array.from(png));
     expect(bytesToBase64(decoded)).toBe(dataUrl.slice('data:image/png;base64,'.length));
+
+    const rgba16 = new Uint16Array([0x1234, 0x5678, 0x9abc, 0xffff]);
+    const png16 = encodeRgba16ToPng(1, 1, rgba16);
+    expect(png16[24]).toBe(16);
+    expect(String.fromCharCode(png16[37], png16[38], png16[39], png16[40])).toBe('sRGB');
+    const dataUrl16 = encodeRgba16ToPngBase64(rgba16, 1, 1);
+    expect(dataUrl16.startsWith('data:image/png;base64,')).toBe(true);
+  });
+
+  it('normalizes 3-channel RGB, Photoshop 16-bit half-range, and 32-bit HDR float buffers', () => {
+    const rgb8 = new Uint8Array([10, 20, 30, 40, 50, 60]);
+    expect(Array.from(normalizeToRgba8(rgb8, 2, 1, 3))).toEqual([10, 20, 30, 255, 40, 50, 60, 255]);
+
+    const ps16Rgb = new Uint16Array([0, 16384, 32768]);
+    const rgba16 = normalizePhotoshop16ToRgba16(ps16Rgb, 1, 1, 3, true);
+    expect(Array.from(rgba16)).toEqual([0, 32768, 65535, 65535]);
+
+    // 32-bit linear: 0.18 mid-gray, 1.0 SDR white, 4.0 HDR super-white
+    const f32 = new Float32Array([0.18, 0.18, 0.18, 1.0, 1.0, 1.0, 1.0, 1.0, 4.0, 3.0, 2.0, 0.5]);
+    const std8 = convertFloat32ToRgba8(f32, 3, 1, 4, 'standard');
+    expect(std8[0]).toBeGreaterThanOrEqual(116);
+    expect(std8[0]).toBeLessThanOrEqual(119);
+    expect(std8[4]).toBe(255);
+    expect(std8[8]).toBe(255);
+    expect(std8[11]).toBe(128);
+
+    const tm8 = convertFloat32ToRgba8(f32, 3, 1, 4, 'tonemap');
+    // Mid-gray (0.18 <= 0.8 knee) matches standard 1:1
+    expect(tm8[0]).toBe(std8[0]);
+    // 1.0 SDR white rolls off softly below 255, while 4.0 HDR stays brighter than 1.0 and preserves warm R > G > B ratio
+    expect(tm8[4]).toBeLessThan(255);
+    expect(tm8[4]).toBeGreaterThan(235);
+    expect(tm8[8]).toBeGreaterThan(tm8[4]);
+    expect(tm8[8]).toBeGreaterThan(tm8[9]);
+    expect(tm8[9]).toBeGreaterThan(tm8[10]);
+
+    const tm16 = convertFloat32ToRgba16(f32, 3, 1, 4, 'tonemap');
+    expect(tm16[8]).toBeGreaterThan(tm16[4]);
+    expect(tm16[11]).toBe(32768);
+  });
+
+  it('detects image extensions from magic bytes including TIFF, OpenEXR, and AVIF', () => {
+    expect(detectImageExtension(new Uint8Array([0xff, 0xd8, 0xff, 0xe0]))).toBe('jpg');
+    expect(detectImageExtension(new Uint8Array([0x89, 0x50, 0x4e, 0x47]))).toBe('png');
+    expect(detectImageExtension(new Uint8Array([0x49, 0x49, 0x2a, 0x00]))).toBe('tif');
+    expect(detectImageExtension(new Uint8Array([0x4d, 0x4d, 0x00, 0x2a]))).toBe('tif');
+    expect(detectImageExtension(new Uint8Array([0x76, 0x2f, 0x31, 0x01]))).toBe('exr');
+    expect(
+      detectImageExtension(
+        new Uint8Array([0x00, 0x00, 0x00, 0x1c, 0x66, 0x74, 0x79, 0x70, 0x61, 0x76, 0x69, 0x66])
+      )
+    ).toBe('avif');
+    expect(
+      detectImageExtension(
+        new Uint8Array([0x52, 0x49, 0x46, 0x46, 0x00, 0x00, 0x00, 0x00, 0x57, 0x45, 0x42, 0x50])
+      )
+    ).toBe('webp');
   });
 });

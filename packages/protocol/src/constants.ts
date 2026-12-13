@@ -1,4 +1,5 @@
-import type { AspectRatioType, StandardRatio } from './types.js';
+import type { AspectRatioType, HdrExportMode, StandardRatio } from './types.js';
+import { STANDARD_RATIOS } from './geometry.js';
 
 export const DEFAULT_BRIDGE_PORT = 49274;
 export const DEFAULT_BRIDGE_HOST = '127.0.0.1';
@@ -17,6 +18,8 @@ export const STORAGE_KEYS = {
   SESSION_TOKEN: 'pluga_session_token',
   MANUAL_SESSION: 'pluga_manual_session',
   AUTO_INTERCEPT: 'pluga_auto_intercept',
+  SIDE_PANEL_ALL_PAGES: 'pluga_side_panel_all_pages',
+  SIDE_PANEL_TAB_IDS: 'pluga_side_panel_tab_ids',
 } as const;
 
 export interface PlugaSettings {
@@ -27,14 +30,18 @@ export interface PlugaSettings {
   bridgeUrl: string;
   insertAsSmartObject: boolean;
   exportAlphaMode: 'alpha' | 'white_matte';
+  hdrExportMode: HdrExportMode;
+  export16BitPng: boolean;
 }
 
 export const DEFAULT_SETTINGS: PlugaSettings = {
   sourceDefault: 'visible',
   contextDefault: 'none',
   ratioDefault: 'auto',
-  enabledRatios: ['1:1', '16:9', '4:3', '3:4', '9:16', '21:9', '3:2', '2:3', '4:5', '5:4'],
+  enabledRatios: [...STANDARD_RATIOS],
   bridgeUrl: DEFAULT_BRIDGE_URL,
   insertAsSmartObject: true,
   exportAlphaMode: 'alpha',
+  hdrExportMode: 'standard',
+  export16BitPng: false,
 };

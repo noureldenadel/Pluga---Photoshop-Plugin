@@ -206,6 +206,73 @@ body {
   color: var(--accent-danger);
 }
 
+.sp-setting-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 7px 10px;
+  background: var(--bg-panel);
+  border: 1px solid var(--border-panel);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+}
+
+.sp-setting-label {
+  font-size: 10.5px;
+  font-weight: 500;
+  color: var(--text-main);
+}
+
+.sp-switch {
+  position: relative;
+  display: inline-block;
+  width: 26px;
+  height: 14px;
+  flex-shrink: 0;
+}
+
+.sp-switch input {
+  opacity: 0;
+  width: 0;
+  height: 0;
+  position: absolute;
+}
+
+.sp-slider {
+  position: absolute;
+  cursor: pointer;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background-color: #333333;
+  border: 1px solid #444444;
+  transition: all 0.15s ease;
+  border-radius: 7px;
+}
+
+.sp-slider:before {
+  position: absolute;
+  content: "";
+  height: 8px;
+  width: 8px;
+  left: 2px;
+  bottom: 2px;
+  background-color: #8a8a8a;
+  transition: all 0.15s ease;
+  border-radius: 50%;
+}
+
+.sp-switch input:checked + .sp-slider {
+  background-color: var(--accent-cta);
+  border-color: var(--accent-cta);
+}
+
+.sp-switch input:checked + .sp-slider:before {
+  transform: translateX(12px);
+  background-color: #f2f2f2;
+}
+
 .sp-btn-primary {
   height: 28px;
   background: var(--accent-cta);

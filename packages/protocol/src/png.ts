@@ -1,8 +1,11 @@
 /**
- * Pure TypeScript PNG encoder and Base64 binary helpers for raw RGBA buffers.
+ * Pure TypeScript PNG encoder (8-bit & 16-bit RGBA with sRGB chunk),
+ * pixel normalization/HDR transfer helpers, magic-byte detection, and Base64 codecs.
  * Conforms to PNG (ISO/IEC 15948:2004) and DEFLATE (RFC 1951) specifications.
  * Zero external dependencies. Works in browser, Node, and Adobe UXP.
  */
+
+import type { HdrExportMode } from './types.js';
 
 function createCrcTable(): Uint32Array {
   const table = new Uint32Array(256);
@@ -20,6 +23,9 @@ const CRC_TABLE = createCrcTable();
 const ADLER_MOD = 65521;
 const ADLER_NMAX = 5552;
 const BASE64_CHUNK_BYTES = 8192;
+const SRGB_INTENT_PERCEPTUAL = new Uint8Array([0]);
+const HDR_TONEMAP_KNEE = 0.8;
+const HDR_TONEMAP_HEADROOM = 1 - HDR_TONEMAP_KNEE;
 
 function crc32(buf: Uint8Array, offset: number, length: number): number {
   let c = 0xffffffff;
@@ -73,20 +79,8 @@ function writeChunk(out: Uint8Array, offset: number, type: string, data: Uint8Ar
   return offset;
 }
 
-export function encodeRgbaToPng(width: number, height: number, rgba: Uint8Array): Uint8Array {
-  const bytesPerPixel = 4;
-  const rowBytes = width * bytesPerPixel;
-  const filteredLength = height * (1 + rowBytes);
-  const filtered = new Uint8Array(filteredLength);
-
-  for (let y = 0; y < height; y++) {
-    filtered[y * (1 + rowBytes)] = 0; // Filter: None
-    filtered.set(
-      rgba.subarray(y * rowBytes, (y + 1) * rowBytes),
-      y * (1 + rowBytes) + 1
-    );
-  }
-
+function packZlibStored(filtered: Uint8Array): Uint8Array {
+  const filteredLength = filtered.length;
   const maxBlockSize = 65535;
   const numBlocks = Math.ceil(filteredLength / maxBlockSize) || 1;
   const zlibOverhead = 2 + numBlocks * 5 + 4;
@@ -121,29 +115,329 @@ export function encodeRgbaToPng(width: number, height: number, rgba: Uint8Array)
   zlibData[zIdx++] = (adler >>> 8) & 0xff;
   zlibData[zIdx++] = adler & 0xff;
 
-  const actualZlib = zlibData.subarray(0, zIdx);
+  return zlibData.subarray(0, zIdx);
+}
+
+function assembleRgbaPng(
+  width: number,
+  height: number,
+  bitDepth: 8 | 16,
+  filtered: Uint8Array
+): Uint8Array {
+  const actualZlib = packZlibStored(filtered);
 
   const ihdr = new Uint8Array(13);
   const ihdrView = new DataView(ihdr.buffer);
   ihdrView.setUint32(0, width, false);
   ihdrView.setUint32(4, height, false);
-  ihdr[8] = 8; // Bit depth: 8
+  ihdr[8] = bitDepth;
   ihdr[9] = 6; // Color type: RGBA (6)
   ihdr[10] = 0; // Compression: Deflate
   ihdr[11] = 0; // Filter: Adaptive
   ihdr[12] = 0; // Interlace: None
 
-  const totalLength = 8 + (12 + 13) + (12 + actualZlib.length) + 12;
+  // Signature (8) + IHDR (25) + sRGB (13) + IDAT (12 + zlib) + IEND (12)
+  const totalLength = 8 + (12 + 13) + (12 + 1) + (12 + actualZlib.length) + 12;
   const png = new Uint8Array(totalLength);
 
   png.set([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a], 0);
 
   let offset = 8;
   offset = writeChunk(png, offset, 'IHDR', ihdr);
+  offset = writeChunk(png, offset, 'sRGB', SRGB_INTENT_PERCEPTUAL);
   offset = writeChunk(png, offset, 'IDAT', actualZlib);
   writeChunk(png, offset, 'IEND', new Uint8Array(0));
 
   return png;
+}
+
+export function encodeRgbaToPng(width: number, height: number, rgba: Uint8Array): Uint8Array {
+  const bytesPerPixel = 4;
+  const rowBytes = width * bytesPerPixel;
+  const filtered = new Uint8Array(height * (1 + rowBytes));
+
+  for (let y = 0; y < height; y++) {
+    filtered[y * (1 + rowBytes)] = 0; // Filter: None
+    filtered.set(
+      rgba.subarray(y * rowBytes, (y + 1) * rowBytes),
+      y * (1 + rowBytes) + 1
+    );
+  }
+
+  return assembleRgbaPng(width, height, 8, filtered);
+}
+
+/**
+ * Encodes 16-bit RGBA samples (`0..65535` per channel) to a standard 16-bit PNG
+ * with big-endian network byte order and an `sRGB` chunk.
+ */
+export function encodeRgba16ToPng(width: number, height: number, rgba16: Uint16Array): Uint8Array {
+  const samplesPerRow = width * 4;
+  const rowBytes = samplesPerRow * 2;
+  const filtered = new Uint8Array(height * (1 + rowBytes));
+
+  for (let y = 0; y < height; y++) {
+    let dst = y * (1 + rowBytes);
+    filtered[dst++] = 0; // Filter: None
+    const srcStart = y * samplesPerRow;
+    const srcEnd = srcStart + samplesPerRow;
+    for (let i = srcStart; i < srcEnd; i++) {
+      const sample = rgba16[i];
+      filtered[dst++] = (sample >>> 8) & 0xff;
+      filtered[dst++] = sample & 0xff;
+    }
+  }
+
+  return assembleRgbaPng(width, height, 16, filtered);
+}
+
+export function normalizeToRgba8(
+  raw: Uint8Array,
+  width: number,
+  height: number,
+  components: number
+): Uint8Array {
+  const pixelCount = width * height;
+  const expected = pixelCount * 4;
+  if (components === 4 && raw.length >= expected) {
+    return raw.length === expected ? raw : raw.subarray(0, expected);
+  }
+
+  const out = new Uint8Array(expected);
+  if (components === 3) {
+    for (let i = 0, s = 0, d = 0; i < pixelCount; i++, s += 3, d += 4) {
+      out[d] = raw[s];
+      out[d + 1] = raw[s + 1];
+      out[d + 2] = raw[s + 2];
+      out[d + 3] = 255;
+    }
+    return out;
+  }
+  if (components === 2) {
+    for (let i = 0, s = 0, d = 0; i < pixelCount; i++, s += 2, d += 4) {
+      const g = raw[s];
+      out[d] = g;
+      out[d + 1] = g;
+      out[d + 2] = g;
+      out[d + 3] = raw[s + 1];
+    }
+    return out;
+  }
+  if (components === 1) {
+    for (let i = 0, d = 0; i < pixelCount; i++, d += 4) {
+      const g = raw[i];
+      out[d] = g;
+      out[d + 1] = g;
+      out[d + 2] = g;
+      out[d + 3] = 255;
+    }
+    return out;
+  }
+  return out;
+}
+
+function scalePs16(v: number, photoshopHalfRange: boolean): number {
+  if (!photoshopHalfRange) return v > 65535 ? 65535 : v;
+  const scaled = Math.round((v * 65535) / 32768);
+  return scaled > 65535 ? 65535 : scaled;
+}
+
+/**
+ * Normalizes a 16-bit Photoshop buffer (1–4 components, default `0..32768` Photoshop range)
+ * into a standard full-range `0..65535` RGBA `Uint16Array`.
+ */
+export function normalizePhotoshop16ToRgba16(
+  raw: Uint16Array,
+  width: number,
+  height: number,
+  components: number,
+  photoshopHalfRange = true
+): Uint16Array {
+  const pixelCount = width * height;
+  const out = new Uint16Array(pixelCount * 4);
+
+  if (components === 4) {
+    for (let i = 0, idx = 0; i < pixelCount; i++, idx += 4) {
+      out[idx] = scalePs16(raw[idx], photoshopHalfRange);
+      out[idx + 1] = scalePs16(raw[idx + 1], photoshopHalfRange);
+      out[idx + 2] = scalePs16(raw[idx + 2], photoshopHalfRange);
+      out[idx + 3] = scalePs16(raw[idx + 3], photoshopHalfRange);
+    }
+    return out;
+  }
+  if (components === 3) {
+    for (let i = 0, s = 0, d = 0; i < pixelCount; i++, s += 3, d += 4) {
+      out[d] = scalePs16(raw[s], photoshopHalfRange);
+      out[d + 1] = scalePs16(raw[s + 1], photoshopHalfRange);
+      out[d + 2] = scalePs16(raw[s + 2], photoshopHalfRange);
+      out[d + 3] = 65535;
+    }
+    return out;
+  }
+  if (components === 2) {
+    for (let i = 0, s = 0, d = 0; i < pixelCount; i++, s += 2, d += 4) {
+      const g = scalePs16(raw[s], photoshopHalfRange);
+      out[d] = g;
+      out[d + 1] = g;
+      out[d + 2] = g;
+      out[d + 3] = scalePs16(raw[s + 1], photoshopHalfRange);
+    }
+    return out;
+  }
+  if (components === 1) {
+    for (let i = 0, d = 0; i < pixelCount; i++, d += 4) {
+      const g = scalePs16(raw[i], photoshopHalfRange);
+      out[d] = g;
+      out[d + 1] = g;
+      out[d + 2] = g;
+      out[d + 3] = 65535;
+    }
+    return out;
+  }
+  return out;
+}
+
+export function linearToSrgbNormalized(linear: number): number {
+  const c = linear <= 0 ? 0 : linear >= 1 ? 1 : linear;
+  return c <= 0.0031308 ? 12.92 * c : 1.055 * Math.pow(c, 1 / 2.4) - 0.055;
+}
+
+function mapHdrLinearRgb(
+  rIn: number,
+  gIn: number,
+  bIn: number,
+  mode: HdrExportMode
+): [number, number, number] {
+  let r = rIn > 0 ? rIn : 0;
+  let g = gIn > 0 ? gIn : 0;
+  let b = bIn > 0 ? bIn : 0;
+
+  if (mode === 'tonemap') {
+    const peak = Math.max(r, g, b);
+    if (peak > HDR_TONEMAP_KNEE) {
+      const t = peak - HDR_TONEMAP_KNEE;
+      const mappedPeak =
+        HDR_TONEMAP_KNEE + (HDR_TONEMAP_HEADROOM * t) / (HDR_TONEMAP_HEADROOM + t);
+      const scale = mappedPeak / peak;
+      r *= scale;
+      g *= scale;
+      b *= scale;
+    }
+  }
+
+  return [linearToSrgbNormalized(r), linearToSrgbNormalized(g), linearToSrgbNormalized(b)];
+}
+
+/**
+ * Converts 32-bit linear float pixels (1–4 components) into 8-bit sRGB RGBA.
+ * `standard` clamps `0..1` linear to match Photoshop's 0-exposure preview;
+ * `tonemap` applies a hue-preserving C1 highlight shoulder above `0.8` linear.
+ */
+export function convertFloat32ToRgba8(
+  raw: Float32Array,
+  width: number,
+  height: number,
+  components: number,
+  mode: HdrExportMode = 'standard'
+): Uint8Array {
+  const pixelCount = width * height;
+  const out = new Uint8Array(pixelCount * 4);
+
+  for (let i = 0, s = 0, d = 0; i < pixelCount; i++, s += components, d += 4) {
+    const rIn = raw[s];
+    const gIn = components >= 3 ? raw[s + 1] : rIn;
+    const bIn = components >= 3 ? raw[s + 2] : rIn;
+    const aIn = components === 4 ? raw[s + 3] : components === 2 ? raw[s + 1] : 1;
+
+    const [sr, sg, sb] = mapHdrLinearRgb(rIn, gIn, bIn, mode);
+    out[d] = Math.round(sr * 255);
+    out[d + 1] = Math.round(sg * 255);
+    out[d + 2] = Math.round(sb * 255);
+    out[d + 3] = Math.round((aIn <= 0 ? 0 : aIn >= 1 ? 1 : aIn) * 255);
+  }
+
+  return out;
+}
+
+/**
+ * Converts 32-bit linear float pixels (1–4 components) into 16-bit sRGB RGBA (`0..65535`).
+ */
+export function convertFloat32ToRgba16(
+  raw: Float32Array,
+  width: number,
+  height: number,
+  components: number,
+  mode: HdrExportMode = 'standard'
+): Uint16Array {
+  const pixelCount = width * height;
+  const out = new Uint16Array(pixelCount * 4);
+
+  for (let i = 0, s = 0, d = 0; i < pixelCount; i++, s += components, d += 4) {
+    const rIn = raw[s];
+    const gIn = components >= 3 ? raw[s + 1] : rIn;
+    const bIn = components >= 3 ? raw[s + 2] : rIn;
+    const aIn = components === 4 ? raw[s + 3] : components === 2 ? raw[s + 1] : 1;
+
+    const [sr, sg, sb] = mapHdrLinearRgb(rIn, gIn, bIn, mode);
+    out[d] = Math.round(sr * 65535);
+    out[d + 1] = Math.round(sg * 65535);
+    out[d + 2] = Math.round(sb * 65535);
+    out[d + 3] = Math.round((aIn <= 0 ? 0 : aIn >= 1 ? 1 : aIn) * 65535);
+  }
+
+  return out;
+}
+
+/**
+ * Detects file extension from image magic bytes for safe Photoshop `placeEvent` temp writes.
+ */
+export function detectImageExtension(bytes: Uint8Array): string {
+  if (bytes.byteLength >= 4) {
+    if (bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) {
+      return 'jpg';
+    }
+    if (bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4e && bytes[3] === 0x47) {
+      return 'png';
+    }
+    if (
+      bytes.byteLength >= 12 &&
+      bytes[0] === 0x52 &&
+      bytes[1] === 0x49 &&
+      bytes[2] === 0x46 &&
+      bytes[3] === 0x46 &&
+      bytes[8] === 0x57 &&
+      bytes[9] === 0x45 &&
+      bytes[10] === 0x42 &&
+      bytes[11] === 0x50
+    ) {
+      return 'webp';
+    }
+    if (bytes[0] === 0x47 && bytes[1] === 0x49 && bytes[2] === 0x46) {
+      return 'gif';
+    }
+    if (
+      (bytes[0] === 0x49 && bytes[1] === 0x49 && (bytes[2] === 0x2a || bytes[2] === 0x2b) && bytes[3] === 0x00) ||
+      (bytes[0] === 0x4d && bytes[1] === 0x4d && bytes[2] === 0x00 && (bytes[3] === 0x2a || bytes[3] === 0x2b))
+    ) {
+      return 'tif';
+    }
+    if (bytes[0] === 0x76 && bytes[1] === 0x2f && bytes[2] === 0x31 && bytes[3] === 0x01) {
+      return 'exr';
+    }
+    if (
+      bytes.byteLength >= 12 &&
+      bytes[4] === 0x66 &&
+      bytes[5] === 0x74 &&
+      bytes[6] === 0x79 &&
+      bytes[7] === 0x70
+    ) {
+      const brand = String.fromCharCode(bytes[8], bytes[9], bytes[10], bytes[11]);
+      if (brand === 'avif' || brand === 'avis') {
+        return 'avif';
+      }
+    }
+  }
+  return 'png';
 }
 
 export function bytesToBase64(bytes: Uint8Array): string {
@@ -181,4 +475,9 @@ export function rgbaToBase64Png(width: number, height: number, rgba: Uint8Array)
 
 export function encodeRgbaToPngBase64(rgba: Uint8Array, width: number, height: number): string {
   return ensurePngDataUrl(rgbaToBase64Png(width, height, rgba));
+}
+
+export function encodeRgba16ToPngBase64(rgba16: Uint16Array, width: number, height: number): string {
+  const png = encodeRgba16ToPng(width, height, rgba16);
+  return ensurePngDataUrl(bytesToBase64(png));
 }

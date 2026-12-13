@@ -1,0 +1,2704 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Pluga — Native Adobe UI/UX Draft</title>
+  <style>
+    /* =========================================================================
+       PLUGA NATIVE ADOBE SPECTRUM DARK THEME — INTERACTIVE DRAFT
+       - Palette modeled on Photoshop's default Dark panel (#2c2c2c / #252525)
+       - Zero pure black (#000) or pure white (#fff) backgrounds
+       - Zero glows, zero pill buttons, zero nested cards, zero emojis
+       - Unified 1.5px stroke icon scale, only where recognition benefits
+       ========================================================================= */
+
+    :root {
+      /* Showcase stage */
+      --stage-bg: #1c1c1c;
+      --stage-border: #2a2a2a;
+
+      /* Photoshop Native Dark Panel Tokens */
+      --ps-bg: #2c2c2c;          /* Main panel body */
+      --ps-chrome: #252525;      /* Header, footer, tab bar */
+      --ps-well: #212121;        /* Inputs, recessed areas, thumb wells */
+      --ps-control: #383838;     /* Buttons, segments, chips */
+      --ps-control-hover: #424242;
+      --ps-control-active: #1e1e1e;
+      --ps-divider: #1d1d1d;     /* Crisp 1px Photoshop section dividers */
+      --ps-border: #434343;      /* Control hairlines */
+      --ps-border-hover: #585858;
+
+      /* Typography (high contrast on #2c2c2c / #252525) */
+      --ps-text: #ececec;
+      --ps-text-secondary: #b8b8b8;
+      --ps-text-muted: #9a9a9a;  /* Secondary metadata */
+
+      /* Spectrum Accents (flat, zero neon glow) */
+      --ps-blue: #1473e6;
+      --ps-blue-hover: #2680eb;
+      --ps-blue-active: #0d66d0;
+      --ps-blue-subtle: #24364a;
+      --ps-blue-border: #378ef0;
+
+      --ps-green: #2d9d78;
+      --ps-orange: #e68619;
+      --ps-red: #e34850;
+      --ps-red-bg: #3b2426;
+
+      /* Varied Radius Scale (never uniform, never pill buttons) */
+      --r-xs: 2px;   /* checkboxes, micro badges, focus rings */
+      --r-sm: 3px;   /* buttons, inputs, segmented items */
+      --r-md: 4px;   /* thumbnails, dropzone, preview frame */
+
+      --font-ui: "Segoe UI", -apple-system, BlinkMacSystemFont, Roboto, sans-serif;
+      --font-mono: Consolas, "SFMono-Regular", Menlo, monospace;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: var(--font-ui);
+      background: var(--stage-bg);
+      color: var(--ps-text);
+      font-size: 11px;
+      line-height: 1.35;
+      padding: 24px 28px 40px;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* ================= Draft Showcase Toolbar ================= */
+
+    .stage-top {
+      max-width: 1220px;
+      margin: 0 auto 22px;
+      padding-bottom: 14px;
+      border-bottom: 1px solid var(--stage-border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+
+    .stage-title-group {
+      display: flex;
+      align-items: baseline;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .stage-title {
+      font-size: 15px;
+      font-weight: 600;
+      color: var(--ps-text);
+      letter-spacing: -0.1px;
+    }
+
+    .stage-meta {
+      font-size: 11px;
+      color: var(--ps-text-secondary);
+    }
+
+    .stage-controls {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .stage-grid {
+      max-width: 1220px;
+      margin: 0 auto;
+      display: flex;
+      align-items: flex-start;
+      gap: 28px;
+      flex-wrap: wrap;
+    }
+
+    .surface-col {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .surface-caption {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .surface-name {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--ps-text);
+    }
+
+    .surface-dim {
+      font-size: 11px;
+      color: var(--ps-text-muted);
+      font-family: var(--font-mono);
+    }
+
+    .surface-switcher {
+      display: flex;
+      gap: 2px;
+      background: var(--ps-well);
+      padding: 2px;
+      border: 1px solid var(--stage-border);
+      border-radius: var(--r-sm);
+    }
+
+    .surface-switch-btn {
+      background: transparent;
+      border: 1px solid transparent;
+      color: var(--ps-text-secondary);
+      font-family: var(--font-ui);
+      font-size: 10.5px;
+      padding: 3px 8px;
+      border-radius: var(--r-xs);
+      cursor: pointer;
+    }
+
+    .surface-switch-btn:hover {
+      color: var(--ps-text);
+      background: var(--ps-control);
+    }
+
+    .surface-switch-btn.active {
+      background: var(--ps-control-hover);
+      color: var(--ps-text);
+      border-color: var(--ps-border);
+    }
+
+    /* ================= Shared Native Adobe Primitives ================= */
+
+    .ps-window {
+      background: var(--ps-bg);
+      border: 1px solid #161616;
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      user-select: none;
+    }
+
+    .ps-window-uxp {
+      width: 276px;
+      height: 600px;
+      border-radius: var(--r-xs);
+    }
+
+    .ps-window-popup {
+      width: 296px;
+      border-radius: var(--r-md);
+    }
+
+    .ps-window-sidepanel {
+      width: 344px;
+      height: 600px;
+      border-radius: var(--r-xs);
+    }
+
+    /* Top Chrome Header (flush Photoshop panel header) */
+    .ps-header {
+      height: 34px;
+      padding: 0 10px;
+      background: var(--ps-chrome);
+      border-bottom: 1px solid var(--ps-divider);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-shrink: 0;
+    }
+
+    .ps-brand {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .ps-brand-name {
+      font-size: 11.5px;
+      font-weight: 600;
+      color: var(--ps-text);
+    }
+
+    .ps-status {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 10.5px;
+      color: var(--ps-text-secondary);
+      padding: 2px 6px;
+      border-radius: var(--r-xs);
+      background: var(--ps-well);
+      border: 1px solid var(--ps-divider);
+    }
+
+    .ps-status-btn {
+      cursor: pointer;
+    }
+
+    .ps-status-btn:hover {
+      border-color: var(--ps-border);
+      color: var(--ps-text);
+    }
+
+    .ps-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+
+    .ps-dot-on { background: var(--ps-green); }
+    .ps-dot-wait { background: var(--ps-orange); }
+    .ps-dot-off { background: var(--ps-red); }
+
+    .ps-icon-btn {
+      width: 24px;
+      height: 24px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      background: transparent;
+      border: 1px solid transparent;
+      border-radius: var(--r-sm);
+      color: var(--ps-text-secondary);
+      cursor: pointer;
+    }
+
+    .ps-icon-btn:hover {
+      background: var(--ps-control);
+      color: var(--ps-text);
+    }
+
+    .ps-icon-btn.active {
+      background: var(--ps-control-active);
+      border-color: var(--ps-border);
+      color: var(--ps-text);
+    }
+
+    /* Native Panel Tabs (flush, 2px bottom indicator) */
+    .ps-tabs {
+      display: flex;
+      background: var(--ps-chrome);
+      border-bottom: 1px solid var(--ps-divider);
+      padding: 0 8px;
+      gap: 4px;
+      flex-shrink: 0;
+    }
+
+    .ps-tab {
+      height: 28px;
+      padding: 0 10px;
+      display: inline-flex;
+      align-items: center;
+      font-size: 11px;
+      font-weight: 500;
+      color: var(--ps-text-secondary);
+      border-bottom: 2px solid transparent;
+      cursor: pointer;
+      background: transparent;
+      border-top: none;
+      border-left: none;
+      border-right: none;
+      font-family: var(--font-ui);
+    }
+
+    .ps-tab:hover {
+      color: var(--ps-text);
+    }
+
+    .ps-tab.active {
+      color: var(--ps-text);
+      border-bottom-color: var(--ps-text);
+    }
+
+    /* Subview Bar (Settings back bar) */
+    .ps-subbar {
+      height: 30px;
+      padding: 0 10px;
+      background: var(--ps-chrome);
+      border-bottom: 1px solid var(--ps-divider);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-shrink: 0;
+    }
+
+    .ps-back-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      background: transparent;
+      border: none;
+      color: var(--ps-text);
+      font-family: var(--font-ui);
+      font-size: 11px;
+      font-weight: 500;
+      cursor: pointer;
+      padding: 2px 4px;
+      border-radius: var(--r-xs);
+    }
+
+    .ps-back-btn:hover {
+      background: var(--ps-control);
+    }
+
+    /* Scrollable Body & Edge-to-Edge Sections (NO nested cards) */
+    .ps-scroll {
+      flex: 1;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .ps-section {
+      padding: 10px 12px;
+      border-bottom: 1px solid var(--ps-divider);
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .ps-section:last-child {
+      border-bottom: none;
+    }
+
+    .ps-section-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .ps-label {
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--ps-text);
+    }
+
+    .ps-sublabel {
+      font-size: 11px;
+      color: var(--ps-text-secondary);
+    }
+
+    .ps-meta {
+      font-size: 10.5px;
+      color: var(--ps-text-secondary);
+      font-variant-numeric: tabular-nums;
+      font-family: var(--font-mono);
+    }
+
+    /* Native Select Dropdown */
+    .ps-select {
+      width: 100%;
+      height: 24px;
+      padding: 0 22px 0 7px;
+      background: var(--ps-well);
+      color: var(--ps-text);
+      border: 1px solid var(--ps-border);
+      border-radius: var(--r-sm);
+      font-family: var(--font-ui);
+      font-size: 11px;
+      outline: none;
+      cursor: pointer;
+    }
+
+    .ps-select:hover {
+      border-color: var(--ps-border-hover);
+    }
+
+    .ps-select:focus {
+      border-color: var(--ps-blue-border);
+    }
+
+    /* Joined Segmented Control (true Adobe Properties style) */
+    .ps-segmented {
+      display: flex;
+      background: var(--ps-well);
+      border: 1px solid var(--ps-border);
+      border-radius: var(--r-sm);
+      overflow: hidden;
+    }
+
+    .ps-seg-btn {
+      flex: 1;
+      height: 24px;
+      background: transparent;
+      border: none;
+      border-right: 1px solid var(--ps-divider);
+      color: var(--ps-text-secondary);
+      font-family: var(--font-ui);
+      font-size: 11px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .ps-seg-btn:last-child {
+      border-right: none;
+    }
+
+    .ps-seg-btn:hover:not(.active) {
+      background: var(--ps-control);
+      color: var(--ps-text);
+    }
+
+    .ps-seg-btn.active {
+      background: var(--ps-control-hover);
+      color: var(--ps-text);
+      font-weight: 600;
+      box-shadow: inset 0 -2px 0 var(--ps-blue);
+    }
+
+    /* Compact Chip Grid (Aspect Ratios — 14 ratios stay tidy & scannable) */
+    .ps-ratio-grid {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px;
+    }
+
+    .ps-ratio-btn {
+      min-width: 44px;
+      height: 23px;
+      padding: 0 7px;
+      background: var(--ps-well);
+      border: 1px solid var(--ps-border);
+      border-radius: var(--r-sm);
+      color: var(--ps-text-secondary);
+      font-family: var(--font-ui);
+      font-size: 10.5px;
+      font-variant-numeric: tabular-nums;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .ps-ratio-btn:hover:not(.active) {
+      background: var(--ps-control);
+      border-color: var(--ps-border-hover);
+      color: var(--ps-text);
+    }
+
+    .ps-ratio-btn.active {
+      background: var(--ps-blue-subtle);
+      border-color: var(--ps-blue-border);
+      color: var(--ps-text);
+      font-weight: 600;
+    }
+
+    /* Photoshop Transparency Checkerboard for Thumbnails */
+    .ps-checker {
+      background-color: #262626;
+      background-image:
+        linear-gradient(45deg, #343434 25%, transparent 25%),
+        linear-gradient(-45deg, #343434 25%, transparent 25%),
+        linear-gradient(45deg, transparent 75%, #343434 75%),
+        linear-gradient(-45deg, transparent 75%, #343434 75%);
+      background-size: 8px 8px;
+      background-position: 0 0, 0 4px, 4px -4px, -4px 0;
+    }
+
+    /* Reference Strip */
+    .ps-ref-strip {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .ps-ref-add {
+      width: 48px;
+      height: 48px;
+      border: 1px dashed var(--ps-border);
+      border-radius: var(--r-md);
+      background: var(--ps-well);
+      color: var(--ps-text-secondary);
+      font-size: 10px;
+      font-family: var(--font-ui);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 2px;
+      cursor: pointer;
+    }
+
+    .ps-ref-add:hover {
+      border-color: var(--ps-border-hover);
+      background: var(--ps-control);
+      color: var(--ps-text);
+    }
+
+    .ps-ref-thumb {
+      position: relative;
+      width: 48px;
+      height: 48px;
+      border: 1px solid var(--ps-border);
+      border-radius: var(--r-md);
+      overflow: hidden;
+    }
+
+    .ps-ref-preview {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    .ps-ref-idx {
+      position: absolute;
+      left: 2px;
+      bottom: 2px;
+      padding: 0 3px;
+      font-size: 9px;
+      font-family: var(--font-mono);
+      background: rgba(28, 28, 28, 0.85);
+      color: var(--ps-text);
+      border-radius: var(--r-xs);
+    }
+
+    .ps-ref-del {
+      position: absolute;
+      top: 2px;
+      right: 2px;
+      width: 15px;
+      height: 15px;
+      border: none;
+      border-radius: var(--r-xs);
+      background: rgba(28, 28, 28, 0.85);
+      color: var(--ps-text);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+    }
+
+    .ps-ref-del:hover {
+      background: var(--ps-red);
+    }
+
+    /* Native Disclosure Section (Photoshop Properties Accordion) */
+    .ps-disclosure-head {
+      width: 100%;
+      height: 28px;
+      padding: 0 12px;
+      background: var(--ps-chrome);
+      border: none;
+      border-bottom: 1px solid var(--ps-divider);
+      color: var(--ps-text);
+      font-family: var(--font-ui);
+      font-size: 11px;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      cursor: pointer;
+    }
+
+    .ps-disclosure-head:hover {
+      background: #2b2b2b;
+    }
+
+    .ps-disclosure-left {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .ps-disclosure-body {
+      padding: 10px 12px;
+      border-bottom: 1px solid var(--ps-divider);
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    /* Sliders */
+    .ps-slider-row {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .ps-slider-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .ps-range {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 3px;
+      background: var(--ps-well);
+      border: 1px solid var(--ps-border);
+      border-radius: var(--r-xs);
+      outline: none;
+    }
+
+    .ps-range::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 10px;
+      height: 12px;
+      background: #d8d8d8;
+      border: 1px solid #1b1b1b;
+      border-radius: var(--r-xs);
+      cursor: pointer;
+    }
+
+    .ps-range::-webkit-slider-thumb:hover {
+      background: var(--ps-text);
+    }
+
+    /* Stepper (Upscale Custom Grid) */
+    .ps-stepper-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .ps-stepper {
+      flex: 1;
+      height: 24px;
+      background: var(--ps-well);
+      border: 1px solid var(--ps-border);
+      border-radius: var(--r-sm);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 2px 0 7px;
+    }
+
+    .ps-stepper-btns {
+      display: flex;
+      align-items: center;
+      gap: 2px;
+    }
+
+    .ps-step-btn {
+      width: 20px;
+      height: 18px;
+      border: none;
+      border-radius: var(--r-xs);
+      background: var(--ps-control);
+      color: var(--ps-text);
+      font-size: 11px;
+      cursor: pointer;
+    }
+
+    .ps-step-btn:hover {
+      background: var(--ps-control-hover);
+    }
+
+    .ps-step-val {
+      min-width: 18px;
+      text-align: center;
+      font-family: var(--font-mono);
+      font-size: 11px;
+    }
+
+    /* Checkboxes & Toggle Switches */
+    .ps-check-row {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      cursor: pointer;
+      font-size: 11px;
+      color: var(--ps-text);
+    }
+
+    .ps-check-row input[type="checkbox"] {
+      width: 13px;
+      height: 13px;
+      accent-color: var(--ps-blue);
+      cursor: pointer;
+    }
+
+    .ps-toggle-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      cursor: pointer;
+    }
+
+    .ps-switch {
+      position: relative;
+      display: inline-block;
+      width: 28px;
+      height: 15px;
+      flex-shrink: 0;
+    }
+
+    .ps-switch input {
+      opacity: 0;
+      width: 0;
+      height: 0;
+      position: absolute;
+    }
+
+    .ps-switch-track {
+      position: absolute;
+      inset: 0;
+      background: var(--ps-well);
+      border: 1px solid var(--ps-border);
+      border-radius: 8px;
+      transition: background 0.12s ease, border-color 0.12s ease;
+    }
+
+    .ps-switch-track::before {
+      content: "";
+      position: absolute;
+      width: 9px;
+      height: 9px;
+      left: 2px;
+      top: 2px;
+      border-radius: 50%;
+      background: #a8a8a8;
+      transition: transform 0.12s ease, background 0.12s ease;
+    }
+
+    .ps-switch input:checked + .ps-switch-track {
+      background: var(--ps-blue);
+      border-color: var(--ps-blue);
+    }
+
+    .ps-switch input:checked + .ps-switch-track::before {
+      transform: translateX(13px);
+      background: #f0f0f0;
+    }
+
+    /* Buttons (1-2 words, verb-first, zero pill buttons, zero glow) */
+    .ps-btn-primary {
+      height: 28px;
+      padding: 0 12px;
+      background: var(--ps-blue);
+      color: #f4f4f4;
+      border: 1px solid transparent;
+      border-radius: var(--r-sm);
+      font-family: var(--font-ui);
+      font-size: 11px;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+    }
+
+    .ps-btn-primary:hover:not(:disabled) {
+      background: var(--ps-blue-hover);
+    }
+
+    .ps-btn-primary:active:not(:disabled) {
+      background: var(--ps-blue-active);
+    }
+
+    .ps-btn-primary:disabled {
+      background: var(--ps-control);
+      color: var(--ps-text-muted);
+      cursor: default;
+    }
+
+    .ps-btn-secondary {
+      height: 26px;
+      padding: 0 10px;
+      background: var(--ps-control);
+      color: var(--ps-text);
+      border: 1px solid var(--ps-border);
+      border-radius: var(--r-sm);
+      font-family: var(--font-ui);
+      font-size: 11px;
+      font-weight: 500;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+    }
+
+    .ps-btn-secondary:hover {
+      background: var(--ps-control-hover);
+      border-color: var(--ps-border-hover);
+    }
+
+    .ps-btn-danger {
+      height: 26px;
+      padding: 0 10px;
+      background: var(--ps-red-bg);
+      color: #f3b8bc;
+      border: 1px solid #6b3438;
+      border-radius: var(--r-sm);
+      font-family: var(--font-ui);
+      font-size: 11px;
+      font-weight: 500;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .ps-btn-danger:hover {
+      background: #4d292c;
+      color: var(--ps-text);
+    }
+
+    .ps-link-btn {
+      background: none;
+      border: none;
+      color: #5aa9fa;
+      font-family: var(--font-ui);
+      font-size: 11px;
+      cursor: pointer;
+      padding: 0;
+    }
+
+    .ps-link-btn:hover {
+      text-decoration: underline;
+    }
+
+    .ps-kbd {
+      font-family: var(--font-mono);
+      font-size: 9.5px;
+      color: rgba(244, 244, 244, 0.8);
+      padding: 1px 4px;
+      border-radius: var(--r-xs);
+      background: rgba(20, 20, 20, 0.25);
+    }
+
+    /* Footer Bar */
+    .ps-footer {
+      padding: 8px 10px;
+      background: var(--ps-chrome);
+      border-top: 1px solid var(--ps-divider);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+
+    .ps-footer-full {
+      width: 100%;
+      justify-content: space-between;
+    }
+
+    /* Inline Notice Bar (e.g. 32-bit HDR) */
+    .ps-notice {
+      padding: 6px 12px;
+      background: #262e38;
+      border-bottom: 1px solid var(--ps-divider);
+      font-size: 10.5px;
+      color: #c5dcf5;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    /* Results View inside UXP Panel */
+    .ps-variant-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+    }
+
+    .ps-variant-item {
+      position: relative;
+      aspect-ratio: 1;
+      border: 1px solid var(--ps-border);
+      border-radius: var(--r-md);
+      overflow: hidden;
+      cursor: pointer;
+    }
+
+    .ps-variant-item.focused {
+      border-color: var(--ps-blue-border);
+      box-shadow: inset 0 0 0 1px var(--ps-blue-border);
+    }
+
+    .ps-variant-tag {
+      position: absolute;
+      left: 3px;
+      bottom: 3px;
+      padding: 1px 4px;
+      font-size: 9.5px;
+      font-family: var(--font-mono);
+      background: rgba(26, 26, 26, 0.85);
+      color: var(--ps-text);
+      border-radius: var(--r-xs);
+    }
+
+    .ps-variant-check {
+      position: absolute;
+      top: 3px;
+      right: 3px;
+      width: 16px;
+      height: 16px;
+      border-radius: var(--r-xs);
+      border: 1px solid rgba(236, 236, 236, 0.45);
+      background: rgba(26, 26, 26, 0.7);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      color: #f4f4f4;
+    }
+
+    .ps-variant-check.checked {
+      background: var(--ps-blue);
+      border-color: var(--ps-blue);
+    }
+
+    /* Info Rows (Settings / Popup Diagnostics) */
+    .ps-kv-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 11px;
+    }
+
+    .ps-kv-val-ok { color: var(--ps-green); font-family: var(--font-mono); font-size: 10.5px; }
+    .ps-kv-val-off { color: var(--ps-red); font-family: var(--font-mono); font-size: 10.5px; }
+
+    /* ================= Chrome Side Panel Specifics ================= */
+
+    .sp-ingredients-row {
+      display: flex;
+      gap: 8px;
+      overflow-x: auto;
+      padding-bottom: 2px;
+    }
+
+    .sp-ing-item {
+      width: 92px;
+      flex-shrink: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .sp-ing-box {
+      position: relative;
+      width: 92px;
+      height: 70px;
+      border: 1px solid var(--ps-border);
+      border-radius: var(--r-md);
+      overflow: hidden;
+      cursor: grab;
+    }
+
+    .sp-ing-box:hover {
+      border-color: var(--ps-border-hover);
+    }
+
+    .sp-ing-copy {
+      position: absolute;
+      right: 4px;
+      bottom: 4px;
+      height: 20px;
+      padding: 0 6px;
+      background: rgba(28, 28, 28, 0.88);
+      border: 1px solid var(--ps-border);
+      border-radius: var(--r-xs);
+      color: var(--ps-text);
+      font-family: var(--font-ui);
+      font-size: 10px;
+      cursor: pointer;
+    }
+
+    .sp-ing-copy:hover {
+      background: var(--ps-blue);
+      border-color: var(--ps-blue);
+    }
+
+    .sp-ing-caption {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 4px;
+    }
+
+    .sp-ing-name {
+      font-size: 10.5px;
+      color: var(--ps-text);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .sp-ratio-tag {
+      font-size: 9.5px;
+      font-family: var(--font-mono);
+      color: var(--ps-text-secondary);
+      flex-shrink: 0;
+    }
+
+    .sp-dropzone {
+      height: 36px;
+      border: 1px dashed var(--ps-border);
+      border-radius: var(--r-md);
+      background: var(--ps-well);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      font-size: 11px;
+      color: var(--ps-text-secondary);
+      cursor: pointer;
+    }
+
+    .sp-dropzone:hover {
+      border-color: var(--ps-blue-border);
+      color: var(--ps-text);
+    }
+
+    .sp-var-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+    }
+
+    .sp-var-card {
+      position: relative;
+      aspect-ratio: 1;
+      border: 1px solid var(--ps-border);
+      border-radius: var(--r-md);
+      overflow: hidden;
+    }
+
+    .sp-tile-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 6px;
+    }
+
+    .sp-tile {
+      position: relative;
+      aspect-ratio: 1;
+      border: 1px solid var(--ps-border);
+      border-radius: var(--r-md);
+      overflow: hidden;
+      background: var(--ps-well);
+      cursor: pointer;
+    }
+
+    .sp-tile.armed {
+      border-color: var(--ps-blue-border);
+      box-shadow: inset 0 0 0 1px var(--ps-blue-border);
+    }
+
+    .sp-tile.done {
+      border-color: var(--ps-green);
+    }
+
+    .sp-tile-state {
+      position: absolute;
+      left: 4px;
+      top: 4px;
+      padding: 1px 5px;
+      font-size: 9.5px;
+      font-family: var(--font-mono);
+      background: rgba(26, 26, 26, 0.85);
+      color: var(--ps-text);
+      border-radius: var(--r-xs);
+    }
+
+    .sp-tile-state.done {
+      background: var(--ps-green);
+      color: #f4f4f4;
+    }
+
+    .sp-idle {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      padding: 24px;
+      text-align: center;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    /* Sample artwork fills for preview thumbnails */
+    .art-1 { background: linear-gradient(135deg, #4f6d7a 0%, #c0d6df 52%, #3a4f59 100%); }
+    .art-2 { background: linear-gradient(135deg, #6b4e3d 0%, #d4a373 55%, #3d2c24 100%); }
+    .art-3 { background: linear-gradient(135deg, #3c5a4a 0%, #9cb8a3 55%, #273b30 100%); }
+    .art-4 { background: linear-gradient(135deg, #56476b 0%, #a99abd 55%, #332a42 100%); }
+
+    /* ================= Row Section Banners ================= */
+
+    .row-banner {
+      max-width: 1220px;
+      margin: 0 auto 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .row-banner-current {
+      margin-top: 38px;
+      padding-top: 24px;
+      border-top: 1px solid var(--stage-border);
+    }
+
+    .row-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--ps-text);
+    }
+
+    .row-pill {
+      font-size: 10px;
+      font-weight: 600;
+      padding: 2px 6px;
+      border-radius: var(--r-xs);
+      text-transform: uppercase;
+      letter-spacing: 0.4px;
+    }
+
+    .row-pill-new {
+      background: var(--ps-blue-subtle);
+      color: #7cc0ff;
+      border: 1px solid var(--ps-blue-border);
+    }
+
+    .row-pill-cur {
+      background: #2b2b2b;
+      color: #a3a3a3;
+      border: 1px solid #3e3e3e;
+    }
+
+    /* ================= Current Production UI (.cur-*) ================= */
+
+    .cur-window {
+      background: #242424;
+      border: 1px solid #3a3a3a;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.55);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      user-select: none;
+    }
+
+    .cur-uxp { width: 276px; height: 600px; border-radius: 2px; }
+    .cur-popup { width: 330px; border-radius: 3px; }
+    .cur-sp { width: 344px; height: 600px; border-radius: 2px; }
+
+    .cur-header {
+      height: 32px;
+      padding: 0 10px;
+      background: #1e1e1e;
+      border-bottom: 1px solid #333333;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-shrink: 0;
+    }
+
+    .cur-brand {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .cur-title {
+      font-size: 11.5px;
+      font-weight: 700;
+      letter-spacing: 0.3px;
+      color: #e6e6e6;
+    }
+
+    .cur-status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 2px 7px;
+      background: #1a1a1a;
+      border: 1px solid #333333;
+      border-radius: 2px;
+      font-size: 10px;
+      color: #a3a3a3;
+      cursor: pointer;
+    }
+
+    .cur-dot-on {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: #26b36a;
+      box-shadow: 0 0 7px rgba(38, 179, 106, 0.7);
+    }
+
+    .cur-tabs {
+      display: flex;
+      background: #1e1e1e;
+      border-bottom: 1px solid #333333;
+      padding: 0 10px;
+      gap: 12px;
+      flex-shrink: 0;
+    }
+
+    .cur-tab {
+      height: 28px;
+      background: transparent;
+      border: none;
+      border-bottom: 2px solid transparent;
+      color: #767676;
+      font-family: var(--font-ui);
+      font-size: 11px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .cur-tab.active {
+      color: #e6e6e6;
+      border-bottom-color: #1473e6;
+    }
+
+    .cur-subview-header {
+      height: 30px;
+      padding: 0 10px;
+      background: #1c1c1c;
+      border-bottom: 1px solid #333333;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-shrink: 0;
+    }
+
+    .cur-scroll {
+      flex: 1;
+      overflow-y: auto;
+      padding: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      background: #242424;
+    }
+
+    .cur-field-group {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .cur-field-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .cur-field-label {
+      font-size: 9.5px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      color: #767676;
+    }
+
+    .cur-field-meta {
+      font-size: 10px;
+      color: #a3a3a3;
+      font-family: var(--font-mono);
+    }
+
+    .cur-select {
+      width: 100%;
+      height: 26px;
+      padding: 0 8px;
+      background: #282828;
+      color: #e6e6e6;
+      border: 1px solid #3e3e3e;
+      border-radius: 3px;
+      font-family: var(--font-ui);
+      font-size: 11px;
+    }
+
+    .cur-chips-row {
+      display: flex;
+      gap: 4px;
+    }
+
+    .cur-chips-grid {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px;
+    }
+
+    .cur-chip-btn {
+      flex: 1;
+      min-width: 42px;
+      height: 24px;
+      padding: 0 7px;
+      background: #282828;
+      border: 1px solid #3e3e3e;
+      border-radius: 3px;
+      color: #a3a3a3;
+      font-family: var(--font-ui);
+      font-size: 10.5px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .cur-chip-btn.active {
+      background: #1473e6;
+      border-color: #2680eb;
+      color: #f2f2f2;
+      font-weight: 600;
+    }
+
+    .cur-card {
+      background: #282828;
+      border: 1px solid #3a3a3a;
+      border-radius: 5px;
+      padding: 9px 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .cur-card-title {
+      font-size: 10px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      color: #a3a3a3;
+    }
+
+    .cur-accordion {
+      background: #282828;
+      border: 1px solid #3a3a3a;
+      border-radius: 4px;
+      overflow: hidden;
+    }
+
+    .cur-accordion-head {
+      width: 100%;
+      height: 28px;
+      padding: 0 9px;
+      background: #282828;
+      border: none;
+      color: #e6e6e6;
+      font-family: var(--font-ui);
+      font-size: 11px;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      cursor: pointer;
+    }
+
+    .cur-accordion-body {
+      padding: 8px 9px;
+      border-top: 1px solid #333333;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .cur-btn-primary {
+      height: 30px;
+      padding: 0 12px;
+      background: #1473e6;
+      color: #f2f2f2;
+      border: 1px solid transparent;
+      border-radius: 3px;
+      font-family: var(--font-ui);
+      font-size: 11px;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      transition: all 0.15s ease;
+    }
+
+    .cur-btn-primary:hover {
+      background: #2680eb;
+      box-shadow: 0 0 10px rgba(20, 115, 230, 0.4);
+    }
+
+    .cur-btn-secondary {
+      height: 25px;
+      padding: 0 9px;
+      background: #282828;
+      border: 1px solid #3a3a3a;
+      color: #a3a3a3;
+      border-radius: 2px;
+      font-family: var(--font-ui);
+      font-size: 10px;
+      font-weight: 500;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+    }
+
+    .cur-btn-secondary:hover {
+      background: #303030;
+      border-color: #525252;
+      color: #f2f2f2;
+    }
+
+    .cur-footer {
+      padding: 8px 10px;
+      background: #1e1e1e;
+      border-top: 1px solid #333333;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    .cur-drawer-head {
+      height: 28px;
+      padding: 0 10px;
+      background: #1e1e1e;
+      border-top: 1px solid #333333;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 10.5px;
+      font-weight: 600;
+      color: #a3a3a3;
+      flex-shrink: 0;
+    }
+
+    .cur-ref-box {
+      width: 50px;
+      height: 50px;
+      border: 1px solid #3e3e3e;
+      border-radius: 4px;
+      overflow: hidden;
+      position: relative;
+      background: #282828;
+    }
+
+    .cur-ref-add {
+      width: 50px;
+      height: 50px;
+      border: 1px dashed #3e3e3e;
+      border-radius: 4px;
+      background: #282828;
+      color: #a3a3a3;
+      font-size: 9.5px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 3px;
+    }
+
+    .cur-toast {
+      padding: 6px 8px;
+      background: #282828;
+      border: 1px solid #3a3a3a;
+      border-radius: 3px;
+      font-size: 10px;
+      color: #a3a3a3;
+    }
+  </style>
+</head>
+<body>
+  <div class="stage-top">
+    <div class="stage-title-group">
+      <h1 class="stage-title">Pluga — Native Adobe UI/UX Draft</h1>
+      <span class="stage-meta">Photoshop Dark (#2c2c2c) · Flat hairline sections · Zero glows · Zero nested cards</span>
+    </div>
+    <div class="stage-controls">
+      <label class="ps-check-row">
+        <input type="checkbox" id="toggle-32bit-demo" />
+        <span>Simulate 32-bit doc</span>
+      </label>
+    </div>
+  </div>
+
+  <div class="row-banner">
+    <div class="row-badge">
+      <span class="row-pill row-pill-new">Proposed</span>
+      <span>Native Adobe Photoshop Theme</span>
+    </div>
+    <span class="stage-meta">Flat #2c2c2c body · 1px #1d1d1d dividers · No nested cards · No glows · Tight copy</span>
+  </div>
+
+  <div class="stage-grid">
+    <!-- =======================================================================
+         1. PHOTOSHOP UXP PANEL (276 x 600)
+         ======================================================================= -->
+    <div class="surface-col">
+      <div class="surface-caption">
+        <div>
+          <span class="surface-name">1. Photoshop UXP Panel</span>
+          <span class="surface-dim">276 × 600</span>
+        </div>
+        <div class="surface-switcher">
+          <button class="surface-switch-btn active" data-uxp-view="inpaint">Inpaint</button>
+          <button class="surface-switch-btn" data-uxp-view="upscale">Upscale</button>
+          <button class="surface-switch-btn" data-uxp-view="results">Results</button>
+          <button class="surface-switch-btn" data-uxp-view="settings">Settings</button>
+        </div>
+      </div>
+
+      <div class="ps-window ps-window-uxp">
+        <!-- Header -->
+        <header class="ps-header">
+          <div class="ps-brand">
+            <svg width="14" height="14" viewBox="0 0 64 64" fill="none" aria-hidden="true">
+              <g transform="rotate(-45 32 32)">
+                <rect x="8" y="27" width="8" height="10" rx="2" fill="#8e8e8e"/>
+                <path d="M16 20C16 17.79 17.79 16 20 16H36C38.21 16 40 17.79 40 20V44C40 46.21 38.21 48 36 48H20C17.79 48 16 46.21 16 44V20Z" fill="#d0d0d0"/>
+                <rect x="37" y="14" width="5" height="36" rx="2" fill="#d0d0d0"/>
+                <rect x="45" y="20" width="11" height="6" rx="2" fill="#8e8e8e"/>
+                <rect x="45" y="38" width="11" height="6" rx="2" fill="#8e8e8e"/>
+              </g>
+            </svg>
+            <span class="ps-brand-name">Pluga</span>
+            <span class="ps-status ps-status-btn" id="uxp-status-btn">
+              <span class="ps-dot ps-dot-on"></span>
+              <span>Connected</span>
+            </span>
+          </div>
+          <button class="ps-icon-btn" id="uxp-settings-btn" title="Settings">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="3"/>
+              <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09c-.66 0-1.25.4-1.51 1z"/>
+            </svg>
+          </button>
+        </header>
+
+        <!-- Subbar (Settings only) -->
+        <div class="ps-subbar hidden" id="uxp-subbar">
+          <button class="ps-back-btn" id="uxp-back-btn">
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="15 18 9 12 15 6"/>
+            </svg>
+            <span>Back</span>
+          </button>
+          <span class="ps-label">Settings</span>
+        </div>
+
+        <!-- Tabs (Main views only) -->
+        <div class="ps-tabs" id="uxp-tabs">
+          <button class="ps-tab active" data-uxp-tab="inpaint">Inpaint</button>
+          <button class="ps-tab" data-uxp-tab="upscale">Upscale</button>
+        </div>
+
+        <!-- Optional 32-bit Notice -->
+        <div class="ps-notice hidden" id="uxp-32bit-notice">
+          <span>32-bit HDR · Standard SDR export</span>
+        </div>
+
+        <!-- VIEW: INPAINT -->
+        <div class="ps-scroll" id="uxp-view-inpaint">
+          <div class="ps-section">
+            <div class="ps-section-head">
+              <span class="ps-label">Target</span>
+              <span class="ps-meta">640 × 640 px</span>
+            </div>
+            <select class="ps-select">
+              <option>Visible Layers</option>
+              <option>Active Layer</option>
+              <option>Selected Only</option>
+            </select>
+          </div>
+
+          <div class="ps-section">
+            <div class="ps-section-head">
+              <span class="ps-label">References</span>
+              <span class="ps-meta">2</span>
+            </div>
+            <div class="ps-ref-strip">
+              <button class="ps-ref-add" title="Add active layer">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round">
+                  <line x1="12" y1="5" x2="12" y2="19"/>
+                  <line x1="5" y1="12" x2="19" y2="12"/>
+                </svg>
+                <span>Layer</span>
+              </button>
+              <div class="ps-ref-thumb ps-checker">
+                <div class="ps-ref-preview art-1" style="opacity:0.9"></div>
+                <span class="ps-ref-idx">#1</span>
+                <button class="ps-ref-del" title="Remove">
+                  <svg width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+                    <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
+                  </svg>
+                </button>
+              </div>
+              <div class="ps-ref-thumb ps-checker">
+                <div class="ps-ref-preview art-2" style="opacity:0.9"></div>
+                <span class="ps-ref-idx">#2</span>
+                <button class="ps-ref-del" title="Remove">
+                  <svg width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+                    <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
+                  </svg>
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <div class="ps-section">
+            <span class="ps-label">Aspect Ratio</span>
+            <div class="ps-ratio-grid" id="uxp-ratio-grid">
+              <button class="ps-ratio-btn active">Auto</button>
+              <button class="ps-ratio-btn">1:1</button>
+              <button class="ps-ratio-btn">16:9</button>
+              <button class="ps-ratio-btn">4:3</button>
+              <button class="ps-ratio-btn">3:4</button>
+              <button class="ps-ratio-btn">9:16</button>
+              <button class="ps-ratio-btn">21:9</button>
+              <button class="ps-ratio-btn">3:2</button>
+              <button class="ps-ratio-btn">2:3</button>
+              <button class="ps-ratio-btn">4:5</button>
+              <button class="ps-ratio-btn">5:4</button>
+              <button class="ps-ratio-btn">4:1</button>
+              <button class="ps-ratio-btn">1:4</button>
+              <button class="ps-ratio-btn">8:1</button>
+              <button class="ps-ratio-btn">1:8</button>
+            </div>
+          </div>
+
+          <div class="ps-section">
+            <span class="ps-label">Context</span>
+            <div class="ps-segmented" data-segmented>
+              <button class="ps-seg-btn active">None</button>
+              <button class="ps-seg-btn">Tight</button>
+              <button class="ps-seg-btn">Normal</button>
+              <button class="ps-seg-btn">Wide</button>
+            </div>
+          </div>
+
+          <button class="ps-disclosure-head" id="mask-disc-btn">
+            <span class="ps-disclosure-left">
+              <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                <polyline points="6 9 12 15 18 9"/>
+              </svg>
+              <span>Mask</span>
+            </span>
+            <span class="ps-meta" id="mask-summary">12 px</span>
+          </button>
+          <div class="ps-disclosure-body" id="mask-disc-body">
+            <div class="ps-slider-row">
+              <div class="ps-slider-head">
+                <span class="ps-sublabel">Feather</span>
+                <span class="ps-meta" id="feather-val">12 px</span>
+              </div>
+              <input class="ps-range" type="range" min="0" max="50" value="12" id="feather-range" />
+            </div>
+            <div class="ps-slider-row">
+              <div class="ps-slider-head">
+                <span class="ps-sublabel">Expand</span>
+                <span class="ps-meta" id="expand-val">0 px</span>
+              </div>
+              <input class="ps-range" type="range" min="-50" max="50" value="0" id="expand-range" />
+            </div>
+          </div>
+        </div>
+
+        <!-- VIEW: UPSCALE -->
+        <div class="ps-scroll hidden" id="uxp-view-upscale">
+          <div class="ps-section">
+            <div class="ps-section-head">
+              <span class="ps-label">Source</span>
+              <span class="ps-meta">3840 × 2160 px</span>
+            </div>
+            <select class="ps-select">
+              <option>Visible Layers</option>
+              <option>Active Layer</option>
+              <option>Selected Only</option>
+            </select>
+          </div>
+
+          <div class="ps-section">
+            <div class="ps-section-head">
+              <span class="ps-label">Grid</span>
+              <span class="ps-meta">4×2 · 8 tiles (1120×1120)</span>
+            </div>
+            <div class="ps-segmented" data-segmented>
+              <button class="ps-seg-btn active">Auto 1K</button>
+              <button class="ps-seg-btn">Custom</button>
+            </div>
+            <div class="ps-stepper-row">
+              <div class="ps-stepper">
+                <span class="ps-sublabel">Cols</span>
+                <div class="ps-stepper-btns">
+                  <button class="ps-step-btn">-</button>
+                  <span class="ps-step-val">3</span>
+                  <button class="ps-step-btn">+</button>
+                </div>
+              </div>
+              <span class="ps-sublabel">×</span>
+              <div class="ps-stepper">
+                <span class="ps-sublabel">Rows</span>
+                <div class="ps-stepper-btns">
+                  <button class="ps-step-btn">-</button>
+                  <span class="ps-step-val">2</span>
+                  <button class="ps-step-btn">+</button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="ps-section">
+            <span class="ps-label">Output</span>
+            <div class="ps-segmented" data-segmented>
+              <button class="ps-seg-btn active">New doc</button>
+              <button class="ps-seg-btn">Current canvas</button>
+            </div>
+          </div>
+
+          <button class="ps-disclosure-head">
+            <span class="ps-disclosure-left">
+              <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                <polyline points="6 9 12 15 18 9"/>
+              </svg>
+              <span>Seam Blend</span>
+            </span>
+            <span class="ps-meta">64 px</span>
+          </button>
+          <div class="ps-disclosure-body">
+            <span class="ps-sublabel">Overlap</span>
+            <div class="ps-segmented" data-segmented>
+              <button class="ps-seg-btn">Tight</button>
+              <button class="ps-seg-btn active">Normal</button>
+              <button class="ps-seg-btn">Wide</button>
+            </div>
+            <div class="ps-slider-row">
+              <div class="ps-slider-head">
+                <span class="ps-sublabel">Feather</span>
+                <span class="ps-meta">64 px</span>
+              </div>
+              <input class="ps-range" type="range" min="0" max="200" value="64" />
+            </div>
+          </div>
+        </div>
+
+        <!-- VIEW: RESULTS (Review state) -->
+        <div class="ps-scroll hidden" id="uxp-view-results">
+          <div class="ps-section">
+            <div class="ps-section-head">
+              <button class="ps-btn-secondary" style="height:24px">Compare (O)</button>
+              <div style="display:flex;align-items:center;gap:8px">
+                <span class="ps-meta">2/3</span>
+                <button class="ps-link-btn">Select all</button>
+              </div>
+            </div>
+            <div class="ps-variant-grid">
+              <div class="ps-variant-item focused art-1">
+                <span class="ps-variant-tag">1</span>
+                <span class="ps-variant-check checked">
+                  <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                    <polyline points="20 6 9 17 4 12"/>
+                  </svg>
+                </span>
+              </div>
+              <div class="ps-variant-item art-2">
+                <span class="ps-variant-tag">2</span>
+                <span class="ps-variant-check checked">
+                  <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                    <polyline points="20 6 9 17 4 12"/>
+                  </svg>
+                </span>
+              </div>
+              <div class="ps-variant-item art-3">
+                <span class="ps-variant-tag">3</span>
+                <span class="ps-variant-check"></span>
+              </div>
+            </div>
+          </div>
+          <div class="ps-section">
+            <div class="ps-slider-row">
+              <div class="ps-slider-head">
+                <span class="ps-label">Mask Feather</span>
+                <span class="ps-meta">12 px</span>
+              </div>
+              <input class="ps-range" type="range" min="0" max="50" value="12" />
+            </div>
+          </div>
+        </div>
+
+        <!-- VIEW: SETTINGS -->
+        <div class="ps-scroll hidden" id="uxp-view-settings">
+          <div class="ps-section">
+            <div class="ps-section-head">
+              <span class="ps-label">Bridge</span>
+              <button class="ps-btn-secondary" style="height:22px;padding:0 8px">Reconnect</button>
+            </div>
+            <div class="ps-kv-row">
+              <span class="ps-sublabel">Local Server</span>
+              <span class="ps-kv-val-ok">127.0.0.1:49274</span>
+            </div>
+            <div class="ps-kv-row">
+              <span class="ps-sublabel">Side Panel</span>
+              <span class="ps-kv-val-ok">Ready</span>
+            </div>
+          </div>
+
+          <div class="ps-section">
+            <span class="ps-label">Export Background</span>
+            <div class="ps-segmented" data-segmented>
+              <button class="ps-seg-btn active">Alpha</button>
+              <button class="ps-seg-btn">White matte</button>
+            </div>
+
+            <span class="ps-label" style="margin-top:4px">32-Bit Export</span>
+            <div class="ps-segmented" data-segmented>
+              <button class="ps-seg-btn active">Standard</button>
+              <button class="ps-seg-btn">Tone-map</button>
+            </div>
+
+            <label class="ps-check-row" style="margin-top:4px">
+              <input type="checkbox" />
+              <span>Export 16-bit PNG</span>
+            </label>
+            <label class="ps-check-row">
+              <input type="checkbox" checked />
+              <span>Insert as Smart Objects</span>
+            </label>
+          </div>
+
+          <div class="ps-section">
+            <div class="ps-section-head">
+              <span class="ps-label">Aspect Ratios (14/14)</span>
+              <button class="ps-link-btn">All</button>
+            </div>
+            <div class="ps-ratio-grid">
+              <button class="ps-ratio-btn active">1:1</button>
+              <button class="ps-ratio-btn active">16:9</button>
+              <button class="ps-ratio-btn active">4:3</button>
+              <button class="ps-ratio-btn active">3:4</button>
+              <button class="ps-ratio-btn active">9:16</button>
+              <button class="ps-ratio-btn active">21:9</button>
+              <button class="ps-ratio-btn active">3:2</button>
+              <button class="ps-ratio-btn active">2:3</button>
+              <button class="ps-ratio-btn active">4:5</button>
+              <button class="ps-ratio-btn active">5:4</button>
+              <button class="ps-ratio-btn active">4:1</button>
+              <button class="ps-ratio-btn active">1:4</button>
+              <button class="ps-ratio-btn active">8:1</button>
+              <button class="ps-ratio-btn active">1:8</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Footer (Main / Results) -->
+        <footer class="ps-footer" id="uxp-footer-main">
+          <button class="ps-btn-primary ps-footer-full" id="uxp-primary-cta">
+            <span>Send inpaint</span>
+            <span class="ps-kbd">Ctrl+Enter</span>
+          </button>
+        </footer>
+
+        <footer class="ps-footer hidden" id="uxp-footer-results">
+          <button class="ps-btn-primary" style="flex:1">Accept (2)</button>
+          <button class="ps-btn-danger">Discard</button>
+        </footer>
+      </div>
+    </div>
+
+    <!-- =======================================================================
+         2. CHROME EXTENSION POPUP (296px)
+         ======================================================================= -->
+    <div class="surface-col">
+      <div class="surface-caption">
+        <div>
+          <span class="surface-name">2. Extension Popup</span>
+          <span class="surface-dim">296 × auto</span>
+        </div>
+      </div>
+
+      <div class="ps-window ps-window-popup">
+        <header class="ps-header">
+          <div class="ps-brand">
+            <svg width="14" height="14" viewBox="0 0 64 64" fill="none" aria-hidden="true">
+              <g transform="rotate(-45 32 32)">
+                <rect x="8" y="27" width="8" height="10" rx="2" fill="#8e8e8e"/>
+                <path d="M16 20C16 17.79 17.79 16 20 16H36C38.21 16 40 17.79 40 20V44C40 46.21 38.21 48 36 48H20C17.79 48 16 46.21 16 44V20Z" fill="#d0d0d0"/>
+                <rect x="37" y="14" width="5" height="36" rx="2" fill="#d0d0d0"/>
+                <rect x="45" y="20" width="11" height="6" rx="2" fill="#8e8e8e"/>
+                <rect x="45" y="38" width="11" height="6" rx="2" fill="#8e8e8e"/>
+              </g>
+            </svg>
+            <span class="ps-brand-name">Pluga</span>
+          </div>
+          <span class="ps-status">
+            <span class="ps-dot ps-dot-on"></span>
+            <span>Connected</span>
+          </span>
+        </header>
+
+        <div class="ps-section">
+          <div class="ps-kv-row">
+            <span class="ps-sublabel">Local Bridge</span>
+            <div style="display:flex;align-items:center;gap:8px">
+              <span class="ps-kv-val-ok">127.0.0.1:49274</span>
+              <button class="ps-btn-secondary" style="height:22px;padding:0 7px">Reconnect</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="ps-section">
+          <label class="ps-toggle-row">
+            <span class="ps-label" style="font-weight:500">Panel on all pages</span>
+            <span class="ps-switch">
+              <input type="checkbox" />
+              <span class="ps-switch-track"></span>
+            </span>
+          </label>
+        </div>
+
+        <div class="ps-section" style="gap:6px">
+          <button class="ps-btn-primary ps-footer-full">
+            <span>Open panel</span>
+            <span class="ps-kbd">Alt+Shift+S</span>
+          </button>
+          <button class="ps-btn-secondary" style="width:100%">New session</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- =======================================================================
+         3. CHROME SIDE PANEL (344 x 600)
+         ======================================================================= -->
+    <div class="surface-col">
+      <div class="surface-caption">
+        <div>
+          <span class="surface-name">3. Chrome Side Panel</span>
+          <span class="surface-dim">344 × 600</span>
+        </div>
+        <div class="surface-switcher">
+          <button class="surface-switch-btn active" data-sp-view="inpaint">Inpaint</button>
+          <button class="surface-switch-btn" data-sp-view="tiles">Tiles</button>
+          <button class="surface-switch-btn" data-sp-view="idle">Idle</button>
+        </div>
+      </div>
+
+      <div class="ps-window ps-window-sidepanel">
+        <header class="ps-header">
+          <div class="ps-brand">
+            <svg width="14" height="14" viewBox="0 0 64 64" fill="none" aria-hidden="true">
+              <g transform="rotate(-45 32 32)">
+                <rect x="8" y="27" width="8" height="10" rx="2" fill="#8e8e8e"/>
+                <path d="M16 20C16 17.79 17.79 16 20 16H36C38.21 16 40 17.79 40 20V44C40 46.21 38.21 48 36 48H20C17.79 48 16 46.21 16 44V20Z" fill="#d0d0d0"/>
+                <rect x="37" y="14" width="5" height="36" rx="2" fill="#d0d0d0"/>
+                <rect x="45" y="20" width="11" height="6" rx="2" fill="#8e8e8e"/>
+                <rect x="45" y="38" width="11" height="6" rx="2" fill="#8e8e8e"/>
+              </g>
+            </svg>
+            <span class="ps-brand-name">Pluga</span>
+          </div>
+          <span class="ps-status">
+            <span class="ps-dot ps-dot-on"></span>
+            <span>Connected</span>
+          </span>
+        </header>
+
+        <!-- SIDE PANEL VIEW: INPAINT -->
+        <div class="ps-scroll" id="sp-view-inpaint">
+          <div class="ps-section">
+            <div class="ps-section-head">
+              <span class="ps-label">Ingredients</span>
+              <span class="ps-meta">Drag or copy</span>
+            </div>
+            <div class="sp-ingredients-row">
+              <div class="sp-ing-item">
+                <div class="sp-ing-box ps-checker">
+                  <div class="ps-ref-preview art-1"></div>
+                  <button class="sp-ing-copy">Copy</button>
+                </div>
+                <div class="sp-ing-caption">
+                  <span class="sp-ing-name">Crop</span>
+                  <span class="sp-ratio-tag">1:1</span>
+                </div>
+              </div>
+              <div class="sp-ing-item">
+                <div class="sp-ing-box ps-checker">
+                  <div class="ps-ref-preview art-2"></div>
+                  <button class="sp-ing-copy">Copy</button>
+                </div>
+                <div class="sp-ing-caption">
+                  <span class="sp-ing-name">Jacket ref</span>
+                  <span class="sp-ratio-tag">3:4</span>
+                </div>
+              </div>
+              <div class="sp-ing-item">
+                <div class="sp-ing-box ps-checker">
+                  <div class="ps-ref-preview art-3"></div>
+                  <button class="sp-ing-copy">Copy</button>
+                </div>
+                <div class="sp-ing-caption">
+                  <span class="sp-ing-name">Lighting</span>
+                  <span class="sp-ratio-tag">16:9</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="ps-section" style="flex:1">
+            <div class="ps-section-head">
+              <span class="ps-label">Variations <span class="ps-meta" style="margin-left:4px">2</span></span>
+              <label class="ps-toggle-row" style="gap:6px">
+                <span class="ps-sublabel">Auto-intercept</span>
+                <span class="ps-switch">
+                  <input type="checkbox" checked />
+                  <span class="ps-switch-track"></span>
+                </span>
+              </label>
+            </div>
+
+            <div class="sp-dropzone">
+              <span>Drop images or</span>
+              <button class="ps-link-btn">browse</button>
+            </div>
+
+            <div class="sp-var-grid">
+              <div class="sp-var-card art-1">
+                <span class="ps-variant-tag">1</span>
+                <button class="ps-ref-del" title="Remove">
+                  <svg width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+                    <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
+                  </svg>
+                </button>
+              </div>
+              <div class="sp-var-card art-4">
+                <span class="ps-variant-tag">2</span>
+                <button class="ps-ref-del" title="Remove">
+                  <svg width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+                    <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
+                  </svg>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- SIDE PANEL VIEW: UPSCALE TILES -->
+        <div class="ps-scroll hidden" id="sp-view-tiles">
+          <div class="ps-section" style="flex:1">
+            <div class="ps-section-head">
+              <span class="ps-label">Tiles <span class="ps-meta" style="margin-left:4px">2/4</span></span>
+              <label class="ps-toggle-row" style="gap:6px">
+                <span class="ps-sublabel">Auto-intercept</span>
+                <span class="ps-switch">
+                  <input type="checkbox" checked />
+                  <span class="ps-switch-track"></span>
+                </span>
+              </label>
+            </div>
+
+            <div class="sp-tile-grid">
+              <div class="sp-tile done art-1">
+                <span class="sp-tile-state done">1 · Done</span>
+                <button class="sp-ing-copy">Clear</button>
+              </div>
+              <div class="sp-tile done art-2">
+                <span class="sp-tile-state done">2 · Done</span>
+                <button class="sp-ing-copy">Clear</button>
+              </div>
+              <div class="sp-tile armed art-3">
+                <span class="sp-tile-state">3 · Armed</span>
+                <button class="sp-ing-copy">Copy</button>
+              </div>
+              <div class="sp-tile art-4">
+                <span class="sp-tile-state">4</span>
+                <button class="sp-ing-copy">Copy</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- SIDE PANEL VIEW: IDLE -->
+        <div class="sp-idle hidden" id="sp-view-idle">
+          <span class="ps-sublabel">No active session.</span>
+          <button class="ps-btn-secondary">New session</button>
+        </div>
+
+        <!-- Side Panel Footer -->
+        <footer class="ps-footer" id="sp-footer">
+          <button class="ps-btn-primary" style="flex:1" id="sp-primary-btn">Send (2)</button>
+          <button class="ps-btn-secondary">Discard</button>
+        </footer>
+      </div>
+    </div>
+  </div>
+
+  <!-- =========================================================================
+       CURRENT PRODUCTION UI COMPARISON ROW
+       ========================================================================= -->
+  <div class="row-banner row-banner-current">
+    <div class="row-badge">
+      <span class="row-pill row-pill-cur">Current</span>
+      <span>Existing Production Theme (For Comparison)</span>
+    </div>
+    <span class="stage-meta">#242424 / #1e1e1e · Uppercase #767676 labels · Nested cards · Neon button/dot glows</span>
+  </div>
+
+  <div class="stage-grid">
+    <!-- 1. CURRENT PHOTOSHOP UXP PANEL -->
+    <div class="surface-col">
+      <div class="surface-caption">
+        <div>
+          <span class="surface-name">1. Current UXP Panel</span>
+          <span class="surface-dim">276 × 600</span>
+        </div>
+        <div class="surface-switcher">
+          <button class="surface-switch-btn active" data-cur-uxp-view="inpaint">Inpaint</button>
+          <button class="surface-switch-btn" data-cur-uxp-view="upscale">Upscale</button>
+          <button class="surface-switch-btn" data-cur-uxp-view="results">Results</button>
+          <button class="surface-switch-btn" data-cur-uxp-view="settings">Settings</button>
+        </div>
+      </div>
+
+      <div class="cur-window cur-uxp">
+        <header class="cur-header">
+          <div class="cur-brand">
+            <svg width="14" height="14" viewBox="0 0 64 64" fill="none" aria-hidden="true">
+              <g transform="rotate(-45 32 32)">
+                <rect x="8" y="27" width="8" height="10" rx="2" fill="#707070"/>
+                <path d="M16 20C16 17.79 17.79 16 20 16H36C38.21 16 40 17.79 40 20V44C40 46.21 38.21 48 36 48H20C17.79 48 16 46.21 16 44V20Z" fill="#9E9E9E"/>
+                <rect x="37" y="14" width="5" height="36" rx="2" fill="#9E9E9E"/>
+                <rect x="45" y="20" width="11" height="6" rx="2" fill="#707070"/>
+                <rect x="45" y="38" width="11" height="6" rx="2" fill="#707070"/>
+              </g>
+            </svg>
+            <span class="cur-title">Pluga</span>
+            <span class="cur-status-pill" id="cur-uxp-status-btn">
+              <span class="cur-dot-on"></span>
+              <span>Connected</span>
+            </span>
+          </div>
+          <button class="ps-icon-btn" id="cur-uxp-settings-btn" title="Settings">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#e8e8e8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="3"/>
+              <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09c-.66 0-1.25.4-1.51 1z"/>
+            </svg>
+          </button>
+        </header>
+
+        <div class="cur-subview-header hidden" id="cur-uxp-subbar">
+          <button class="ps-back-btn" style="color:#2680eb" id="cur-uxp-back-btn">
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/>
+            </svg>
+            <span>Back</span>
+          </button>
+          <span class="cur-field-label">Settings</span>
+        </div>
+
+        <div class="cur-tabs" id="cur-uxp-tabs">
+          <button class="cur-tab active" data-cur-uxp-tab="inpaint">Inpaint</button>
+          <button class="cur-tab" data-cur-uxp-tab="upscale">Upscale</button>
+        </div>
+
+        <!-- CURRENT INPAINT -->
+        <div class="cur-scroll" id="cur-uxp-view-inpaint">
+          <div class="cur-toast hidden" id="cur-uxp-32bit-notice">
+            32-bit HDR (Standard SDR export)
+          </div>
+
+          <div class="cur-field-group">
+            <div class="cur-field-head">
+              <span class="cur-field-label">Target</span>
+              <span class="cur-field-meta">640x640px</span>
+            </div>
+            <select class="cur-select">
+              <option>Visible Layers</option>
+              <option>Active Layer</option>
+              <option>Selected Only</option>
+            </select>
+          </div>
+
+          <div class="cur-field-group">
+            <span class="cur-field-label">References (2)</span>
+            <div class="ps-ref-strip">
+              <div class="cur-ref-add">
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#e8e8e8" stroke-width="2" stroke-linecap="round">
+                  <line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>
+                </svg>
+                <span>Add layer</span>
+              </div>
+              <div class="cur-ref-box"><div class="ps-ref-preview art-1"></div><span class="ps-ref-idx">#1</span></div>
+              <div class="cur-ref-box"><div class="ps-ref-preview art-2"></div><span class="ps-ref-idx">#2</span></div>
+            </div>
+          </div>
+
+          <div class="cur-field-group">
+            <span class="cur-field-label">Aspect Ratio</span>
+            <div class="cur-chips-grid">
+              <button class="cur-chip-btn active">Auto</button>
+              <button class="cur-chip-btn">1:1</button>
+              <button class="cur-chip-btn">16:9</button>
+              <button class="cur-chip-btn">4:3</button>
+              <button class="cur-chip-btn">3:4</button>
+              <button class="cur-chip-btn">9:16</button>
+              <button class="cur-chip-btn">21:9</button>
+              <button class="cur-chip-btn">3:2</button>
+              <button class="cur-chip-btn">2:3</button>
+              <button class="cur-chip-btn">4:5</button>
+              <button class="cur-chip-btn">5:4</button>
+              <button class="cur-chip-btn">4:1</button>
+              <button class="cur-chip-btn">1:4</button>
+              <button class="cur-chip-btn">8:1</button>
+              <button class="cur-chip-btn">1:8</button>
+            </div>
+          </div>
+
+          <div class="cur-field-group">
+            <span class="cur-field-label">Context</span>
+            <div class="cur-chips-row">
+              <button class="cur-chip-btn active">None</button>
+              <button class="cur-chip-btn">Tight</button>
+              <button class="cur-chip-btn">Normal</button>
+              <button class="cur-chip-btn">Wide</button>
+            </div>
+          </div>
+
+          <div class="cur-accordion">
+            <div class="cur-accordion-head">
+              <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="#e8e8e8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <polyline points="6 9 12 15 18 9"/>
+              </svg>
+              <span>Mask Feather (12px)</span>
+            </div>
+            <div class="cur-accordion-body">
+              <div class="ps-slider-head"><span class="ps-sublabel">Feather</span><span class="cur-field-meta">12px</span></div>
+              <input class="ps-range" type="range" min="0" max="50" value="12" />
+              <div class="ps-slider-head"><span class="ps-sublabel">Expand</span><span class="cur-field-meta">0px</span></div>
+              <input class="ps-range" type="range" min="-50" max="50" value="0" />
+            </div>
+          </div>
+        </div>
+
+        <!-- CURRENT UPSCALE -->
+        <div class="cur-scroll hidden" id="cur-uxp-view-upscale">
+          <div class="cur-field-group">
+            <div class="cur-field-head">
+              <span class="cur-field-label">Source</span>
+              <span class="cur-field-meta">3840×2160px</span>
+            </div>
+            <select class="cur-select"><option>Visible Layers</option></select>
+          </div>
+          <div class="cur-field-group">
+            <div class="cur-field-head">
+              <span class="cur-field-label">Grid</span>
+              <span class="cur-field-meta">4×2 · 8 tiles (1120×1120)</span>
+            </div>
+            <div class="cur-chips-row">
+              <button class="cur-chip-btn active">Auto 1K</button>
+              <button class="cur-chip-btn">Custom</button>
+            </div>
+          </div>
+          <div class="cur-field-group">
+            <span class="cur-field-label">Output</span>
+            <div class="cur-chips-row">
+              <button class="cur-chip-btn active">New doc</button>
+              <button class="cur-chip-btn">Current canvas</button>
+            </div>
+          </div>
+          <div class="cur-accordion">
+            <div class="cur-accordion-head">
+              <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="#e8e8e8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <polyline points="6 9 12 15 18 9"/>
+              </svg>
+              <span>Seam Blend (64px)</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- CURRENT RESULTS -->
+        <div class="cur-scroll hidden" id="cur-uxp-view-results">
+          <div class="ps-section-head">
+            <button class="cur-btn-secondary">Compare</button>
+            <span class="cur-field-meta">2/3 · Select all</span>
+          </div>
+          <div class="ps-variant-grid">
+            <div class="ps-variant-item focused art-1"><span class="ps-variant-tag">V1</span></div>
+            <div class="ps-variant-item art-2"><span class="ps-variant-tag">V2</span></div>
+            <div class="ps-variant-item art-3"><span class="ps-variant-tag">V3</span></div>
+          </div>
+          <div class="cur-footer" style="margin-top:auto;border:1px solid #333333;border-radius:3px">
+            <button class="cur-btn-primary" style="flex:1;height:26px">Accept (2)</button>
+            <button class="cur-btn-secondary">Discard</button>
+          </div>
+        </div>
+
+        <!-- CURRENT SETTINGS (Nested cards) -->
+        <div class="cur-scroll hidden" id="cur-uxp-view-settings">
+          <div class="cur-card">
+            <div class="ps-section-head">
+              <span class="cur-card-title">Bridge</span>
+              <button class="cur-btn-secondary">Reconnect</button>
+            </div>
+            <div class="ps-kv-row"><span class="ps-sublabel">Local Server</span><span style="color:#26b36a;font-size:10px">Online (:49274)</span></div>
+            <div class="ps-kv-row"><span class="ps-sublabel">Side Panel</span><span style="color:#26b36a;font-size:10px">Ready</span></div>
+          </div>
+          <div class="cur-card">
+            <span class="cur-card-title">Export &amp; Placement</span>
+            <span class="cur-field-label">Export Background</span>
+            <div class="cur-chips-row">
+              <button class="cur-chip-btn active">Alpha</button>
+              <button class="cur-chip-btn">White matte</button>
+            </div>
+            <span class="cur-field-label">32-Bit Export</span>
+            <div class="cur-chips-row">
+              <button class="cur-chip-btn active">Standard</button>
+              <button class="cur-chip-btn">Tone-map</button>
+            </div>
+            <label class="ps-check-row"><input type="checkbox" /><span>Export 16-bit PNG</span></label>
+            <label class="ps-check-row"><input type="checkbox" checked /><span>Insert as Smart Objects</span></label>
+          </div>
+          <div class="cur-card">
+            <span class="cur-card-title">Aspect Ratios (14/14)</span>
+            <div class="cur-chips-grid">
+              <button class="cur-chip-btn active">1:1</button><button class="cur-chip-btn active">16:9</button><button class="cur-chip-btn active">4:3</button>
+              <button class="cur-chip-btn active">3:4</button><button class="cur-chip-btn active">9:16</button><button class="cur-chip-btn active">21:9</button>
+              <button class="cur-chip-btn active">3:2</button><button class="cur-chip-btn active">2:3</button><button class="cur-chip-btn active">4:5</button>
+              <button class="cur-chip-btn active">5:4</button><button class="cur-chip-btn active">4:1</button><button class="cur-chip-btn active">1:4</button>
+              <button class="cur-chip-btn active">8:1</button><button class="cur-chip-btn active">1:8</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="cur-drawer-head" id="cur-uxp-drawer-head">
+          <span>Results</span>
+          <span>^</span>
+        </div>
+
+        <footer class="cur-footer" id="cur-uxp-footer-main">
+          <button class="cur-btn-primary" style="width:100%;justify-content:space-between" id="cur-uxp-primary-cta">
+            <span style="display:inline-flex;align-items:center;gap:5px">
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="#f2f2f2" stroke="#f2f2f2" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/>
+              </svg>
+              <span>Send inpaint</span>
+            </span>
+            <span class="ps-kbd">Ctrl+Enter</span>
+          </button>
+        </footer>
+      </div>
+    </div>
+
+    <!-- 2. CURRENT CHROME EXTENSION POPUP (330px) -->
+    <div class="surface-col">
+      <div class="surface-caption">
+        <div>
+          <span class="surface-name">2. Current Extension Popup</span>
+          <span class="surface-dim">330 × auto</span>
+        </div>
+      </div>
+
+      <div class="cur-window cur-popup">
+        <header class="cur-header" style="height:38px;padding:0 12px">
+          <div class="cur-brand">
+            <svg width="16" height="16" viewBox="0 0 64 64" fill="none" aria-hidden="true">
+              <g transform="rotate(-45 32 32)">
+                <rect x="8" y="27" width="8" height="10" rx="2" fill="#707070"/>
+                <path d="M16 20C16 17.79 17.79 16 20 16H36C38.21 16 40 17.79 40 20V44C40 46.21 38.21 48 36 48H20C17.79 48 16 46.21 16 44V20Z" fill="#9E9E9E"/>
+                <rect x="37" y="14" width="5" height="36" rx="2" fill="#9E9E9E"/>
+                <rect x="45" y="20" width="11" height="6" rx="2" fill="#707070"/>
+                <rect x="45" y="38" width="11" height="6" rx="2" fill="#707070"/>
+              </g>
+            </svg>
+            <span class="cur-title" style="font-size:12px">Pluga</span>
+          </div>
+          <span class="cur-status-pill">
+            <span class="cur-dot-on"></span>
+            <span>Connected</span>
+          </span>
+        </header>
+
+        <div style="padding:10px 12px 12px;display:flex;flex-direction:column;gap:10px;background:#242424">
+          <div class="cur-card">
+            <div class="ps-section-head">
+              <span class="cur-field-label">Diagnostics</span>
+              <button class="cur-btn-secondary" style="height:20px;padding:0 6px;font-size:9.5px">Reconnect</button>
+            </div>
+            <div class="ps-kv-row" style="font-size:10px">
+              <span class="ps-sublabel">Local Bridge</span>
+              <span style="color:#26b36a;font-family:var(--font-mono);font-weight:600">127.0.0.1:49274</span>
+            </div>
+          </div>
+
+          <label style="display:flex;align-items:center;justify-content:space-between;padding:7px 10px;background:#282828;border:1px solid #383838;border-radius:3px">
+            <span style="font-size:10.5px;color:#e2e2e2">Panel on all pages</span>
+            <span class="ps-switch"><input type="checkbox" /><span class="ps-switch-track"></span></span>
+          </label>
+
+          <button class="cur-btn-primary" style="height:28px;width:100%;justify-content:space-between">
+            <span style="display:inline-flex;align-items:center;gap:6px">
+              <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75"><rect x="2" y="2" width="12" height="12" rx="2"/><line x1="10" y1="2" x2="10" y2="14"/></svg>
+              <span>Open panel</span>
+            </span>
+            <span class="ps-kbd">Alt+Shift+S</span>
+          </button>
+
+          <div style="padding-top:6px;border-top:1px solid #333333;display:flex">
+            <button class="cur-btn-secondary" style="flex:1;height:24px">+ New session</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 3. CURRENT CHROME SIDE PANEL (344 x 600) -->
+    <div class="surface-col">
+      <div class="surface-caption">
+        <div>
+          <span class="surface-name">3. Current Side Panel</span>
+          <span class="surface-dim">344 × 600</span>
+        </div>
+        <div class="surface-switcher">
+          <button class="surface-switch-btn active" data-cur-sp-view="inpaint">Inpaint</button>
+          <button class="surface-switch-btn" data-cur-sp-view="tiles">Tiles</button>
+          <button class="surface-switch-btn" data-cur-sp-view="idle">Idle</button>
+        </div>
+      </div>
+
+      <div class="cur-window cur-sp">
+        <header class="cur-header" style="height:38px;padding:0 12px">
+          <div class="cur-brand">
+            <svg width="15" height="15" viewBox="0 0 64 64" fill="none" aria-hidden="true">
+              <g transform="rotate(-45 32 32)">
+                <rect x="8" y="27" width="8" height="10" rx="2" fill="#707070"/>
+                <path d="M16 20C16 17.79 17.79 16 20 16H36C38.21 16 40 17.79 40 20V44C40 46.21 38.21 48 36 48H20C17.79 48 16 46.21 16 44V20Z" fill="#9E9E9E"/>
+                <rect x="37" y="14" width="5" height="36" rx="2" fill="#9E9E9E"/>
+                <rect x="45" y="20" width="11" height="6" rx="2" fill="#707070"/>
+                <rect x="45" y="38" width="11" height="6" rx="2" fill="#707070"/>
+              </g>
+            </svg>
+            <span class="cur-title" style="font-size:12px">Pluga</span>
+          </div>
+          <span class="cur-status-pill">
+            <span class="cur-dot-on"></span>
+            <span>Connected</span>
+          </span>
+        </header>
+
+        <div class="cur-scroll" id="cur-sp-view-inpaint">
+          <div class="cur-card">
+            <span class="cur-card-title">Ingredients</span>
+            <div class="sp-ingredients-row">
+              <div class="sp-ing-item">
+                <div class="sp-ing-box" style="background:#1c1c1c"><div class="ps-ref-preview art-1"></div><button class="sp-ing-copy">Copy</button></div>
+                <div class="sp-ing-caption"><span class="sp-ing-name">Selection Crop</span><span class="sp-ratio-tag">1:1</span></div>
+              </div>
+              <div class="sp-ing-item">
+                <div class="sp-ing-box" style="background:#1c1c1c"><div class="ps-ref-preview art-2"></div><button class="sp-ing-copy">Copy</button></div>
+                <div class="sp-ing-caption"><span class="sp-ing-name">Jacket ref</span><span class="sp-ratio-tag">3:4</span></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="cur-card" style="flex:1">
+            <div class="ps-section-head">
+              <span class="cur-card-title">Variations (2)</span>
+              <span class="ps-sublabel" style="font-size:10px">Auto-intercept</span>
+            </div>
+            <div class="sp-dropzone" style="background:#282828;border-radius:3px">Drop images or browse</div>
+            <div class="sp-var-grid">
+              <div class="sp-var-card art-1"><span class="ps-variant-tag">V1</span></div>
+              <div class="sp-var-card art-4"><span class="ps-variant-tag">V2</span></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="cur-scroll hidden" id="cur-sp-view-tiles">
+          <div class="cur-card" style="flex:1">
+            <span class="cur-card-title">Tiles (2/4)</span>
+            <div class="sp-tile-grid">
+              <div class="sp-tile done art-1"><span class="sp-tile-state done">1 · Done</span></div>
+              <div class="sp-tile done art-2"><span class="sp-tile-state done">2 · Done</span></div>
+              <div class="sp-tile armed art-3"><span class="sp-tile-state">3 · Armed</span></div>
+              <div class="sp-tile art-4"><span class="sp-tile-state">4</span></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="sp-idle hidden" id="cur-sp-view-idle" style="background:#242424">
+          <h3 style="font-size:12px;color:#e2e2e2">Awaiting session</h3>
+          <p style="font-size:11px;color:#9c9c9c">Send from Photoshop or start below.</p>
+          <button class="cur-btn-secondary">+ New session</button>
+        </div>
+
+        <footer class="cur-footer" id="cur-sp-footer">
+          <button class="cur-btn-primary" style="flex:1;height:28px" id="cur-sp-primary-btn">Send (2)</button>
+          <button class="cur-btn-secondary">Discard</button>
+        </footer>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // Interactive preview controls for testing states in browser
+    const uxpViews = ['inpaint', 'upscale', 'results', 'settings'];
+    const uxpSwitchBtns = document.querySelectorAll('[data-uxp-view]');
+    const uxpTabBtns = document.querySelectorAll('[data-uxp-tab]');
+    const uxpTabsBar = document.getElementById('uxp-tabs');
+    const uxpSubbar = document.getElementById('uxp-subbar');
+    const uxpSettingsBtn = document.getElementById('uxp-settings-btn');
+    const uxpFooterMain = document.getElementById('uxp-footer-main');
+    const uxpFooterResults = document.getElementById('uxp-footer-results');
+    const uxpPrimaryCta = document.getElementById('uxp-primary-cta');
+
+    function setUxpView(view) {
+      uxpViews.forEach((v) => {
+        document.getElementById(`uxp-view-${v}`).classList.toggle('hidden', v !== view);
+      });
+      uxpSwitchBtns.forEach((b) => b.classList.toggle('active', b.dataset.uxpView === view));
+      uxpTabBtns.forEach((b) => b.classList.toggle('active', b.dataset.uxpTab === view));
+
+      const isSettings = view === 'settings';
+      const isResults = view === 'results';
+      uxpTabsBar.classList.toggle('hidden', isSettings);
+      uxpSubbar.classList.toggle('hidden', !isSettings);
+      uxpSettingsBtn.classList.toggle('active', isSettings);
+      uxpFooterMain.classList.toggle('hidden', isSettings || isResults);
+      uxpFooterResults.classList.toggle('hidden', !isResults);
+
+      if (view === 'upscale') {
+        uxpPrimaryCta.querySelector('span').textContent = 'Send tiles';
+      } else {
+        uxpPrimaryCta.querySelector('span').textContent = 'Send inpaint';
+      }
+    }
+
+    uxpSwitchBtns.forEach((btn) => btn.addEventListener('click', () => setUxpView(btn.dataset.uxpView)));
+    uxpTabBtns.forEach((btn) => btn.addEventListener('click', () => setUxpView(btn.dataset.uxpTab)));
+    uxpSettingsBtn.addEventListener('click', () => {
+      const isCurrentlySettings = !document.getElementById('uxp-view-settings').classList.contains('hidden');
+      setUxpView(isCurrentlySettings ? 'inpaint' : 'settings');
+    });
+    document.getElementById('uxp-status-btn').addEventListener('click', () => setUxpView('settings'));
+    document.getElementById('uxp-back-btn').addEventListener('click', () => setUxpView('inpaint'));
+
+    // Side panel view switcher
+    const spViews = ['inpaint', 'tiles', 'idle'];
+    const spSwitchBtns = document.querySelectorAll('[data-sp-view]');
+    const spFooter = document.getElementById('sp-footer');
+    const spPrimaryBtn = document.getElementById('sp-primary-btn');
+
+    spSwitchBtns.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const view = btn.dataset.spView;
+        spViews.forEach((v) => {
+          document.getElementById(`sp-view-${v}`).classList.toggle('hidden', v !== view);
+        });
+        spSwitchBtns.forEach((b) => b.classList.toggle('active', b.dataset.spView === view));
+        spFooter.classList.toggle('hidden', view === 'idle');
+        spPrimaryBtn.textContent = view === 'tiles' ? 'Stitch (2/4)' : 'Send (2)';
+      });
+    });
+
+    // Interactive segmented controls & ratio chips
+    document.querySelectorAll('[data-segmented]').forEach((group) => {
+      group.querySelectorAll('.ps-seg-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          group.querySelectorAll('.ps-seg-btn').forEach((b) => b.classList.remove('active'));
+          btn.classList.add('active');
+        });
+      });
+    });
+
+    document.getElementById('uxp-ratio-grid').querySelectorAll('.ps-ratio-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        document.getElementById('uxp-ratio-grid').querySelectorAll('.ps-ratio-btn').forEach((b) => b.classList.remove('active'));
+        btn.classList.add('active');
+      });
+    });
+
+    // Mask disclosure & sliders
+    const maskBtn = document.getElementById('mask-disc-btn');
+    const maskBody = document.getElementById('mask-disc-body');
+    maskBtn.addEventListener('click', () => maskBody.classList.toggle('hidden'));
+
+    const featherRange = document.getElementById('feather-range');
+    const featherVal = document.getElementById('feather-val');
+    const maskSummary = document.getElementById('mask-summary');
+    featherRange.addEventListener('input', () => {
+      featherVal.textContent = `${featherRange.value} px`;
+      maskSummary.textContent = `${featherRange.value} px`;
+    });
+
+    const expandRange = document.getElementById('expand-range');
+    const expandVal = document.getElementById('expand-val');
+    expandRange.addEventListener('input', () => {
+      expandVal.textContent = `${expandRange.value} px`;
+    });
+
+    // Simulate 32-bit notice toggle
+    document.getElementById('toggle-32bit-demo').addEventListener('change', (e) => {
+      document.getElementById('uxp-32bit-notice').classList.toggle('hidden', !e.target.checked);
+      document.getElementById('cur-uxp-32bit-notice').classList.toggle('hidden', !e.target.checked);
+    });
+
+    // Current UI UXP view switcher
+    const curUxpSwitchBtns = document.querySelectorAll('[data-cur-uxp-view]');
+    const curUxpTabBtns = document.querySelectorAll('[data-cur-uxp-tab]');
+    const curUxpTabsBar = document.getElementById('cur-uxp-tabs');
+    const curUxpSubbar = document.getElementById('cur-uxp-subbar');
+    const curUxpFooterMain = document.getElementById('cur-uxp-footer-main');
+    const curUxpDrawerHead = document.getElementById('cur-uxp-drawer-head');
+    const curUxpPrimaryCta = document.getElementById('cur-uxp-primary-cta');
+
+    function setCurUxpView(view) {
+      uxpViews.forEach((v) => {
+        document.getElementById(`cur-uxp-view-${v}`).classList.toggle('hidden', v !== view);
+      });
+      curUxpSwitchBtns.forEach((b) => b.classList.toggle('active', b.dataset.curUxpView === view));
+      curUxpTabBtns.forEach((b) => b.classList.toggle('active', b.dataset.curUxpTab === view));
+
+      const isSettings = view === 'settings';
+      const isResults = view === 'results';
+      curUxpTabsBar.classList.toggle('hidden', isSettings);
+      curUxpSubbar.classList.toggle('hidden', !isSettings);
+      curUxpFooterMain.classList.toggle('hidden', isSettings || isResults);
+      curUxpDrawerHead.classList.toggle('hidden', isSettings || isResults);
+      curUxpPrimaryCta.querySelector('span span').textContent = view === 'upscale' ? 'Send tiles' : 'Send inpaint';
+    }
+
+    curUxpSwitchBtns.forEach((btn) => btn.addEventListener('click', () => setCurUxpView(btn.dataset.curUxpView)));
+    curUxpTabBtns.forEach((btn) => btn.addEventListener('click', () => setCurUxpView(btn.dataset.curUxpTab)));
+    document.getElementById('cur-uxp-settings-btn').addEventListener('click', () => {
+      const isSettings = !document.getElementById('cur-uxp-view-settings').classList.contains('hidden');
+      setCurUxpView(isSettings ? 'inpaint' : 'settings');
+    });
+    document.getElementById('cur-uxp-status-btn').addEventListener('click', () => setCurUxpView('settings'));
+    document.getElementById('cur-uxp-back-btn').addEventListener('click', () => setCurUxpView('inpaint'));
+
+    // Current UI Side Panel view switcher
+    const curSpSwitchBtns = document.querySelectorAll('[data-cur-sp-view]');
+    const curSpFooter = document.getElementById('cur-sp-footer');
+    const curSpPrimaryBtn = document.getElementById('cur-sp-primary-btn');
+    curSpSwitchBtns.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const view = btn.dataset.curSpView;
+        spViews.forEach((v) => {
+          document.getElementById(`cur-sp-view-${v}`).classList.toggle('hidden', v !== view);
+        });
+        curSpSwitchBtns.forEach((b) => b.classList.toggle('active', b.dataset.curSpView === view));
+        curSpFooter.classList.toggle('hidden', view === 'idle');
+        curSpPrimaryBtn.textContent = view === 'tiles' ? 'Stitch (2/4)' : 'Send (2)';
+      });
+    });
+  </script>
+</body>
+</html>

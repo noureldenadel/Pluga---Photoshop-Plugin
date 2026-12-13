@@ -27,6 +27,10 @@ export const RATIO_VALUES: Record<Exclude<AspectRatioType, 'auto'>, number> = {
   '2:3': 2 / 3,
   '4:5': 4 / 5,
   '5:4': 5 / 4,
+  '4:1': 4 / 1,
+  '1:4': 1 / 4,
+  '8:1': 8 / 1,
+  '1:8': 1 / 8,
 };
 
 export const STANDARD_RATIOS: Exclude<AspectRatioType, 'auto'>[] = [
@@ -40,6 +44,10 @@ export const STANDARD_RATIOS: Exclude<AspectRatioType, 'auto'>[] = [
   '2:3',
   '4:5',
   '5:4',
+  '4:1',
+  '1:4',
+  '8:1',
+  '1:8',
 ];
 
 export function findClosestRatio(
@@ -169,37 +177,11 @@ export function getAspectRatioString(width: number, height: number, preferredRat
   const w = Math.round(width) / divisor;
   const h = Math.round(height) / divisor;
 
-  const knownStandard: Record<string, string> = {
-    '16/9': '16:9',
-    '9/16': '9:16',
-    '4/3': '4:3',
-    '3/4': '3:4',
-    '1/1': '1:1',
-    '21/9': '21:9',
-    '3/2': '3:2',
-    '2/3': '2:3',
-    '4/5': '4:5',
-    '5/4': '5:4',
-  };
-
-  const key = `${w}/${h}`;
-  if (knownStandard[key]) return knownStandard[key];
+  const exactMatch = `${w}:${h}` as Exclude<AspectRatioType, 'auto'>;
+  if (exactMatch in RATIO_VALUES) return exactMatch;
 
   const ratio = width / height;
-  const standardRatios: [number, string][] = [
-    [16 / 9, '16:9'],
-    [9 / 16, '9:16'],
-    [4 / 3, '4:3'],
-    [3 / 4, '3:4'],
-    [1, '1:1'],
-    [21 / 9, '21:9'],
-    [3 / 2, '3:2'],
-    [2 / 3, '2:3'],
-    [4 / 5, '4:5'],
-    [5 / 4, '5:4'],
-  ];
-
-  for (const [val, label] of standardRatios) {
+  for (const [label, val] of Object.entries(RATIO_VALUES)) {
     if (Math.abs(ratio - val) < 0.02) {
       return label;
     }
